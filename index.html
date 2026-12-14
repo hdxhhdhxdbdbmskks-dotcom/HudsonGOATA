@@ -5144,7 +5144,7 @@ function simSide(team, players, L, coach, qMin) {
   team.roster.forEach(id => { const p = players[id]; if (p && p.inj <= 0 && avail.indexOf(p) < 0) avail.push(p); });
   const mins = L.minutes.slice(0, Math.max(5, Math.min(avail.length, L.minutes.length)));
   avail = avail.slice(0, mins.length);
-  const total = (qMin || L.qGame / 60) * 4; const have = mins.reduce((a, b) => a + b, 0);
+  const total = (qMin || L.qGame / 60) * 4 * 5; const have = mins.reduce((a, b) => a + b, 0);   // player-minutes: 4 quarters x 5 players on the floor
   const rot = avail.map((p, i) => ({ p, m: (mins[i] || 0) * total / have, s: emptyLine() }));
   const avg = k => { let s = 0, n = 0; rot.forEach(r => { s += r.p.a[k] * r.m; n += r.m; }); return n ? s / n : 50; };
   const tq = rot.slice(0, 8).reduce((x, r) => x + r.p.ovr * r.m, 0) / Math.max(1, rot.slice(0, 8).reduce((x, r) => x + r.m, 0));
@@ -5616,9 +5616,16 @@ function playoffFinish(tid) {
   if (F.po.champ === tid) return 'Champion';
   let r = -1; F.po.rounds.forEach((rd, i) => { if (rd.some(s => s.a === tid || s.b === tid)) r = i; });
   if (r < 0) return 'Missed playoffs';
-  const names = FR.roundNames();
+  const names = FR.roundNames(), sr = F.po.rounds[r].find(x => x.a === tid || x.b === tid);
+  if (sr && sr.done && sr.winner === tid) return 'Won the ' + names[r];   // still alive: waiting on the rest of the round
   return 'Lost in the ' + names[r];
 }
+// still in the playoffs? (won every series so far, or one is in progress)
+FR.stillAlive = function (tid) {
+  if (!F.po || F.po.champ != null) return false; let last = null;
+  F.po.rounds.forEach(rd => rd.forEach(x => { if (x.a === tid || x.b === tid) last = x; }));
+  return !!last && (!last.done || last.winner === tid);
+};
 FR.playoffFinish = playoffFinish;
 FR.roundNames = () => { const L = LG(); return L.roundNames || (L.rounds.length === 4 ? ['First round', 'Conference semifinals', 'Conference finals', 'Finals'] : ['First round', 'Semifinals', 'Finals']); };
 
@@ -6759,16 +6766,16 @@ class Game {
   }
   callVerdict(h, p) {
     if (h.st === 'shoot' || h.z > 0.3) return 'Shooting';
-    if (h.drive > 0 && this.dB(h) < 16) return 'Driving';
+    if (h.drive > 0 && this.dB(h) < 9) return 'Driving';   // only when he's already at the rim
     const type = this.choosePassType(h, p), risk = this.laneRisk(h, p, type), op = this.openness(p);
-    if (risk > 0.55) return 'No lane';
-    if (op < 3.2 && this.dB(p) > 8) return "You're covered";
+    if (risk > 0.75) return 'No lane';
+    if (op < 1.8 && this.dB(p) > 8 && RNG() < 0.35) return "You're covered";   // only when a defender is right on you
     const bonus = F && F.mode === 'legacy' && p.d.id === F.legacyPid && F.rel ? (F.rel.coach - 55) / 200 : 0;
     const mine = op / 10 + clamp((p.d.ovr - 60) / 60, 0, 0.6) + (this.dB(p) < 8 ? 0.3 : isThree(p.x, p.y, p.ti) && p.d.a.thr > 72 ? 0.25 : 0) + bonus;
     const hb = this.openness(h) / 12 + (this.dB(h) < 10 ? 0.3 : 0);
     const others = this.teams[h.ti].on.filter(q => q !== h && q !== p).map(q => this.openness(q) / 10 + clamp((q.d.ovr - 60) / 60, 0, 0.6));
-    if (hb > mine + 0.35) return 'Taking my shot';
-    if (others.length && Math.max(...others) > mine + 0.5 && RNG() < 0.6) return 'Better look elsewhere';
+    if (hb > mine + 0.7 && RNG() < 0.6) return 'Taking my shot';
+    if (others.length && Math.max(...others) > mine + 0.9 && RNG() < 0.35) return 'Better look elsewhere';
     return null;
   }
   // ===================== POST MOVES =====================
@@ -10194,7 +10201,8 @@ function nextGameCard() {
     const home = nx.h === F.userTid; const O = TM(home ? nx.a : nx.h);
     let ctx = F.phase === 'regular' ? (ev ? 'Today' : `Day ${(nx.d || F.day) + 1}`) : F.phase === 'playin' ? 'Play-in game' : (() => { const s = nx.ref; const me = s.a === F.userTid; if (s.len === 1) return `${FR.roundNames()[F.po.round]} · (${me ? s.sa : s.sb}) vs (${me ? s.sb : s.sa})`; return `Game ${s.g + 1} · series ${me ? s.wa : s.wb}-${me ? s.wb : s.wa}`; })();
     body = `<div class="ng"><div class="ng-ctx">${ctx} · ${home ? 'Home' : 'Away'}</div><div class="ng-m">${teamBadge(U)}<span>${home ? 'vs' : '@'}</span>${teamBadge(O)}</div><div class="ng-t">${esc(O.city)} ${esc(O.name)} · ${O.w}-${O.l} · OVR ${teamOvr(O, F.players)} <span class="dim">(you: ${teamOvr(U, F.players)})</span></div></div>`;
-  } else if (F.phase === 'playoffs') body = `<div class="ng"><div class="ng-ctx">Your season is over</div><div class="ng-t">${FR.playoffFinish(F.userTid)}. Sim ahead to the draft.</div></div>`;
+  } else if (F.phase === 'playoffs' && FR.stillAlive(F.userTid)) body = `<div class="ng"><div class="ng-ctx">Still alive</div><div class="ng-t">${FR.playoffFinish(F.userTid)}. Waiting for the other series to finish - advance a day to keep going.</div></div>`;
+  else if (F.phase === 'playoffs') body = `<div class="ng"><div class="ng-ctx">Your season is over</div><div class="ng-t">${FR.playoffFinish(F.userTid)}. Sim ahead to the draft.</div></div>`;
   return `<section class="card ng-card"><h3>${F.phase === 'regular' ? 'Next game' : phaseLabel(F.phase)}</h3>${body}<div class="btnrow">${btns.join('')}</div></section>`;
 }
 function bracketHtml() {
