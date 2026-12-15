@@ -10370,7 +10370,7 @@ SCREENS.fr = () => {
     <header class="hub-h">
       <button class="back" data-a="frExit">← Menu</button>
       <div class="hub-team"><span class="hub-city">${esc(U.city)}</span><span class="hub-name">${esc(U.name)}</span></div>
-      <div class="hub-meta"><span><b>${U.w}-${U.l}</b> ${L.single ? (L.college ? '#' + rank + ' in the standings' : ord(rank) + ' overall') : ord(rank) + ' in the ' + (U.conf ? 'West' : 'East')}</span><span>${F.year}–${String((F.year + 1) % 100).padStart(2, '0')} · ${phaseLabel(F.phase)}${F.phase === 'regular' ? ' · Day ' + (F.day + 1) : ''}</span>${lp ? `<span>My Career: <b>${esc(pname(lp))}</b> ${ovrB(lp.ovr)}</span>` : ''}</div>
+      <div class="hub-meta"><span><b>${U.w}-${U.l}</b> ${L.single ? (L.college ? '#' + rank + ' in the standings' : ord(rank) + ' overall') : ord(rank) + ' in the ' + (U.conf ? 'West' : 'East')}</span><span>${F.year}–${String((F.year + 1) % 100).padStart(2, '0')} · ${phaseLabel(F.phase)}${F.phase === 'regular' ? ' · Day ' + (F.day + 1) : ''}</span>${lp ? `<span>Be the Star: <b>${esc(pname(lp))}</b> ${ovrB(lp.ovr)}</span>` : ''}</div>
       <button class="btn ghost sm" data-a="frSave">Save</button>
     </header>
     <nav class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${S.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${l}</button>`).join('')}</nav>
@@ -10480,7 +10480,7 @@ TABS.stats = () => {
 };
 function careerCards(p) {
   const L = LG(); const t = TM(p.tid); const R = F.rel || {}; const i = t.lineup.indexOf(p.id); const role = i < 0 ? 'Not on a roster' : i < 5 ? 'Starter' : i === 5 ? 'Sixth man' : i < 9 ? 'Rotation player' : 'End of the bench';
-  const mpg = p.st && p.st.gp ? f1(p.st.min / p.st.gp) : 'about ' + (i < 0 ? 0 : i < 5 ? 30 : i === 5 ? 24 : i < 9 ? 16 : 5) + ' projected';   // before his first game: what the role usually plays const m = (l, v) => `<div class="meter"><span>${l}</span><div><i style="width:${Math.round(v)}%"></i></div><b>${Math.round(v)}</b></div>`;
+  const mpg = p.st && p.st.gp ? f1(p.st.min / p.st.gp) : 'about ' + (i < 0 ? 0 : i < 5 ? 30 : i === 5 ? 24 : i < 9 ? 16 : 5) + ' projected';   /* before his first game: what the role usually plays */ const m = (l, v) => `<div class="meter"><span>${l}</span><div><i style="width:${Math.round(v)}%"></i></div><b>${Math.round(v)}</b></div>`;
   const T = F.treq || {}; const verb = L.college ? 'Request a transfer' : 'Request a trade';
   let tr = '';
   if (T.st === 'approved') tr = `<p>${esc(T.reason)}</p>${T.dests.map((d, k) => { const D = TM(d.tid); return `<div class="kv"><span>${teamBadge(D)} ${esc(D.city)} ${esc(D.name)} <em class="dim">${D.w}-${D.l} · OVR ${teamOvr(D, F.players)}</em>${d.pk.length ? `<br><span class="dim">For ${d.pk.map(id => esc(pshort(PL(id)))).join(', ')}</span>` : ''}</span><button class="btn sm primary" data-a="trqGo" data-v="${k}">${L.college ? 'Transfer' : 'Accept trade'}</button></div>`; }).join('')}<div class="btnrow"><button class="btn ghost" data-a="trqResp" data-v="accept">Stay after all</button></div>`;
