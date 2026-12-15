@@ -149,6 +149,14 @@ select { background: var(--panel2); border: 1px solid var(--line); border-radius
 .star-post h3 { margin-top: 0; }
 @media (max-width: 860px) { .star-post { grid-template-columns: 1fr; } }
 .btrow em.legend { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: #f2c14e; color: #1a1408; margin-left: 4px; vertical-align: 2px; }
+.capbar2 { position: relative; } .capbar2 s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .8; text-decoration: none; }
+.attr b em { font-style: normal; font-weight: 500; font-size: 11px; margin-left: 1px; } .capnote { font-size: 11px; margin: 0; white-space: nowrap; }
+.pot-line { margin: 4px 0 10px; } .badge.tier1 b { color: #c88a4a; } .badge.tier2 b { color: #c9d1db; } .badge.tier3 b { color: #f2c14e; } .badge.tier4 b { color: #7fd3ff; }
+.archs { display: grid; gap: 8px; margin-bottom: 10px; } .archs .arow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.arch { text-align: left; display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.arch b { font-size: 13px; } .arch span { font-size: 11px; color: var(--muted); } .arch em { font-style: normal; font-size: 11px; } .arch i { font-style: normal; font-size: 10px; color: var(--accent); }
+.arch.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.scout { margin-top: 10px; } .ed-attrs.caps .attr { display: grid; grid-template-columns: 92px 1fr 52px; gap: 8px; align-items: center; font-size: 12px; margin: 3px 0; }
 .kindpick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; max-width: 640px; }
 .kindpick button { text-align: left; display: grid; gap: 2px; padding: 12px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); color: inherit; cursor: pointer; font: inherit; }
 .kindpick button b { font: 700 18px var(--f-display); text-transform: uppercase; }
@@ -241,7 +249,7 @@ select { background: var(--panel2); border: 1px solid var(--line); border-radius
 .tr { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
 .tr-side { min-width: 0; }
 .attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; }
-.attr { display: grid; grid-template-columns: 110px 1fr 30px auto; gap: 10px; align-items: center; }
+.attr { display: grid; grid-template-columns: 110px 1fr 52px auto auto; gap: 10px; align-items: center; }
 .attrs.ro .attr { grid-template-columns: 110px 1fr 30px; }
 .attr span { color: var(--muted); font-size: 13px; }
 .attr .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
@@ -4953,10 +4961,53 @@ const BADGES = [
   { id: 'Rim Protector', attr: 'blk', min: 86, desc: 'Higher block success' },
   { id: 'Board Man', attr: 'reb', min: 86, desc: 'Wins more rebound battles' }
 ];
-function refreshBadges(p) { p.badges = BADGES.filter(b => p.a[b.attr] >= b.min).map(b => b.id); }
-const hasBadge = (d, id) => d.badges && d.badges.indexOf(id) >= 0;
+// badge tiers: Bronze 75, Silver 82, Gold 88, Hall of Fame 94 in the badge's attribute. A created player's archetype signature
+// badges can reach Hall of Fame and his other badges stop at Silver; league players (no archetype) can reach every tier
+const BADGE_TIERS = [75, 82, 88, 94], BADGE_TIER_NAME = ['', 'Bronze', 'Silver', 'Gold', 'Hall of Fame'], BADGE_K = [0, 0.4, 0.65, 0.85, 1.05];
+function badgeMaxTier(d, id) { const A = d && d.arch && typeof ARCH_BODY !== 'undefined' && ARCH_BODY[d.arch]; return A ? (A.sig.includes(id) ? 4 : 2) : 4; }
+function badgeTier(d, id) { const B = BADGES.find(b => b.id === id); if (!B || !d || !d.a) return 0; const v = d.a[B.attr]; let t = 0; BADGE_TIERS.forEach((m, i) => { if (v >= m) t = i + 1; }); return Math.min(t, badgeMaxTier(d, id)); }
+const badgeK = (d, id) => BADGE_K[badgeTier(d, id)];
+const bdg = (d, id, m) => 1 + (m - 1) * badgeK(d, id);   // a badge's effect, scaled by tier (Gold is about the old single-level badge)
+function refreshBadges(p) { p.badges = BADGES.filter(b => badgeTier(p, b.id) > 0).map(b => b.id); }
+const hasBadge = (d, id) => badgeTier(d, id) > 0;
 const POS_OFF = {}; POS.forEach(pos => { const w = POS_W[pos]; let s = 0, t = 0; for (const k in w) { s += (POS_BIAS[pos][k] || 0) * w[k]; t += w[k]; } POS_OFF[pos] = s / t; });
 function calcOvr(p) { const w = POS_W[p.pos]; let s = 0, t = 0; for (const k in w) { s += p.a[k] * w[k]; t += w[k]; } return clamp(Math.round((s / t - POS_OFF[p.pos] - 50) * 1.3 + 53), 35, 99); }
+// ---------- body-based rating caps (My Career builder) ----------
+// each archetype: height range [min, max, default] in inches, default weight, elite attributes (cap ~95 at the default height),
+// limited attributes (cap 68), and the signature badges it can take to Hall of Fame
+const ARCH_BODY = {
+  playmaker: { ht: [72, 78, 75], wt: 185, elite: ['pas', 'hdl', 'iq', 'spd'], lim: ['blk', 'intD', 'reb', 'dnk'], sig: ['Dimer', 'Handles for Days'] },
+  creator: { ht: [73, 79, 76], wt: 195, elite: ['mid', 'hdl', 'thr'], lim: ['blk', 'intD'], sig: ['Handles for Days', 'Deadeye'] },
+  shooter: { ht: [74, 81, 77], wt: 195, elite: ['thr', 'ft', 'mid'], lim: ['dnk', 'intD', 'cls'], sig: ['Deadeye'] },
+  twoway: { ht: [74, 79, 76], wt: 200, elite: ['perD', 'stl', 'spd'], lim: ['blk', 'intD'], sig: ['Lockdown', 'Glove'] },
+  slasher: { ht: [76, 81, 78], wt: 215, elite: ['cls', 'dnk', 'spd'], lim: ['thr', 'blk'], sig: ['Posterizer'] },
+  lockdown: { ht: [77, 82, 79], wt: 215, elite: ['perD', 'stl', 'iq'], lim: ['mid', 'hdl'], sig: ['Lockdown', 'Glove'] },
+  stretch: { ht: [80, 85, 82], wt: 235, elite: ['thr', 'mid', 'reb'], lim: ['spd', 'hdl', 'stl'], sig: ['Deadeye', 'Board Man'] },
+  post: { ht: [80, 85, 81], wt: 245, elite: ['cls', 'dnk', 'reb'], lim: ['thr', 'spd', 'hdl'], sig: ['Posterizer', 'Board Man'] },
+  rim: { ht: [82, 88, 84], wt: 255, elite: ['blk', 'intD', 'reb'], lim: ['thr', 'hdl', 'spd'], sig: ['Rim Protector', 'Board Man'] },
+  glass: { ht: [81, 87, 83], wt: 255, elite: ['reb', 'intD', 'dnk'], lim: ['thr', 'hdl', 'mid'], sig: ['Board Man', 'Rim Protector'] }
+};
+const POS_ARCH = { PG: 'playmaker', SG: 'creator', SF: 'slasher', PF: 'post', C: 'rim' };
+// change in an attribute's cap per inch of height away from the archetype's default
+const CAP_SLOPE = { blk: 1.8, reb: 1.6, intD: 1.2, thr: -0.6, mid: -0.6, ft: -0.6, stl: -0.8, spd: -1.4, hdl: -1.6 };
+// body caps for every attribute (60-99) from archetype, height, weight, wingspan and age; never below p.capFloor (ratings a player already had)
+function capsFor(d) {
+  const key = ARCH_BODY[d.arch] ? d.arch : POS_ARCH[d.pos] || 'creator', A = ARCH_BODY[key], dh = d.ht - A.ht[2], dw = (d.wt - A.wt) / 10, wing = (d.wingIn || d.ht + 3) - d.ht - 3, out = {};
+  ATTRS.forEach(k => {
+    let c = A.elite.includes(k) ? 95 : A.lim.includes(k) ? 68 : 82;
+    c += (k === 'dnk' ? (d.ht <= 80 ? 0.4 * dh : 0.4 * (80 - A.ht[2]) - 0.6 * (d.ht - 80)) : (CAP_SLOPE[k] || 0) * dh);
+    if (k === 'intD' || k === 'reb') c += dw; if (k === 'spd') c -= dw * 1.5;
+    if (k === 'blk' || k === 'stl') c += wing * 0.9; if (k === 'thr') c -= Math.max(0, wing) * 0.5;
+    if ((k === 'spd' || k === 'dnk') && d.age > 30) c -= d.age - 30;   // aging: athletic ceilings come down from 31; skills stay
+    c = clamp(Math.round(c), 60, 99);
+    const body = c, lift = (d.capLift && d.capLift[k]) || 0; c = Math.min(99, body + 6, c + lift);
+    if (d.capFloor && d.capFloor[k] != null) c = Math.max(c, d.capFloor[k]);
+    out[k] = Math.max(c, k === 'stm' ? 90 : 60);
+  });
+  return out;
+}
+// potential: the overall with every attribute at its cap
+const capPotential = d => calcOvr({ pos: d.pos, a: capsFor(d) });
 
 const ERA_PTS = [[1975, .02, 105], [1985, .05, 102], [1993, .11, 93], [2003, .19, 91], [2013, .25, 94], [2017, .33, 97], [2026, .42, 99], [2200, .46, 100]];
 const ERAS = [
@@ -5366,13 +5417,14 @@ FR.create = function ({ prep, mode, tid, legacyPid, slot, custom }) {
     p.sal = L.college ? 0 : L.minSal * 1.5; p.yrs = L.college ? 4 : 3; if (L.college) p.cls = 'FR'; p.rookie = lg.year; p.ovr = calcOvr(p); p.pot = Math.max(p.pot || p.ovr, p.ovr); refreshBadges(p);
     F.players[p.id] = p; const T = F.teams[tid]; T.roster.push(p.id); T.lineup.push(p.id);
     if (T.roster.length > L.rosterMax) { const w = T.roster.map(id => F.players[id]).filter(x => x.id !== p.id).sort((a, b) => a.ovr - b.ovr)[0]; T.roster = T.roster.filter(i => i !== w.id); T.lineup = T.lineup.filter(i => i !== w.id); w.tid = -1; F.fa.push(w.id); }
-    F.legacyPid = p.id; legacyPid = p.id;
+    F.legacyPid = p.id; legacyPid = p.id; if (p.arch && ARCH_BODY[p.arch]) p.capFloor = null;
   }
   Object.values(F.players).forEach(p => { p.st = emptySt(); p.pst = emptySt(); p.peak = p.ovr; });
   for (let i = 0; i < 6; i++) F.coachPool.push(genCoach());
   FR.newSeasonSetup(true);
   const t = TM(tid);
   newsAdd(mode === 'legacy' ? `${pname(PL(legacyPid))} begins his Be the Star career with the ${t.city} ${t.name}.` : `You take over as general manager of the ${t.city} ${t.name}.`);
+  if (mode === 'legacy' && PL(legacyPid)) { const me = PL(legacyPid); PROF.get(me); me.pot = Math.max(me.pot || 0, capPotential(me)); PROF.save(me); }
   FR.save();
 };
 FR.newSeasonSetup = function (first) {
@@ -5479,6 +5531,9 @@ FR.gradeGame = function (l, won, margin) {
   const G = [[0.82, 'A+'], [0.74, 'A'], [0.68, 'A-'], [0.62, 'B+'], [0.56, 'B'], [0.5, 'B-'], [0.45, 'C+'], [0.4, 'C'], [0.35, 'C-'], [0.28, 'D'], [0, 'F']];
   return { g: G.find(x => sc >= x[0])[1], sc, parts: { 'Shot choice': shot, Playmaking: play, Defense: def, Scoring: vol, Result: res } };
 };
+// cap lifts for the Be the Star player: one each for an All-Star selection, an MVP and a title this season, and every 10th season
+FR.awardLifts = function () { const p = F.mode === 'legacy' && PL(F.legacyPid); if (!p) return; const y = String(F.year), n = p.awards.filter(a => a.startsWith(y) && /All-Star|MVP$|Champion/.test(a)).length + ((p.career.length + 1) % 10 === 0 ? 1 : 0);
+  if (n > 0) { p.lifts = (p.lifts || 0) + n; newsAdd(`${pname(p)} earns ${n} cap lift${n > 1 ? 's' : ''}: +2 to the cap of an attribute you choose.`); PROF.save(p); } };
 FR.apron = () => Math.round(LG().tax * 1.1);   // display only: the second-apron line shown on the payroll bar
 
 // ---------- standings ----------
@@ -5522,7 +5577,7 @@ FR.applyResult = function (h, a, res, kind) {
       if (F.mode === 'legacy' && p.id === F.legacyPid && line.min > 0) {
         // XP: a simmed game pays a small amount (~8-14); a game you play yourself pays about 3x that, plus its goals
         const L2 = sc(line), base = L2.pts * 0.3 + L2.reb * 0.35 + L2.ast * 0.45 + (L2.stl + L2.blk) * 0.6 + (won ? 3 : 1) + 2, xp = Math.round(base * (F.playedNow ? 2.6 : 1));
-        p.xp = (p.xp || 0) + xp; careerGame(p, L2, won, rank);
+        PROF.gain(p, 'g' + F.year + '.' + F.phase + '.' + F.day, F.playedNow ? 'played' : 'sim', xp); careerGame(p, L2, won, rank);
       }
     });
   });
@@ -5604,6 +5659,7 @@ function seasonAwards() {
   const roy = rookies.length ? best(rookies, p => pg(p, 'pts') + pg(p, 'reb') + pg(p, 'ast')) : null;
   const scoring = best(ps, p => pg(p, 'pts'));
   const aw = { mvp: mvp && mvp.id, dpoy: dpoy && dpoy.id, roy: roy && roy.id, scoring: scoring && scoring.id };
+  ps.slice().sort((a, b) => (pg(b, 'pts') + pg(b, 'reb') * 0.9 + pg(b, 'ast') * 1.3 + (pg(b, 'stl') + pg(b, 'blk')) * 2 + winp(b) * 10) - (pg(a, 'pts') + pg(a, 'reb') * 0.9 + pg(a, 'ast') * 1.3 + (pg(a, 'stl') + pg(a, 'blk')) * 2 + winp(a) * 10)).slice(0, LG().college ? 10 : 24).forEach(p => p.awards.push(`${F.year} All-Star`));
   if (mvp) mvp.awards.push(`${F.year} MVP`); if (dpoy) dpoy.awards.push(`${F.year} Defensive Player of the Year`); if (roy) roy.awards.push(`${F.year} Rookie of the Year`); if (scoring) scoring.awards.push(`${F.year} Scoring title`);
   return aw;
 }
@@ -5689,6 +5745,7 @@ function finishSeason(fs) {
   const champIds = TM(champ).roster;
   const fmvpId = champIds.slice().sort((x, y) => (F.po.fin[y] || 0) - (F.po.fin[x] || 0))[0];
   champIds.forEach(id => PL(id).awards.push(`${F.year} Champion`));
+  FR.awardLifts();
   if (fmvpId) PL(fmvpId).awards.push(`${F.year} Finals MVP`);
   const a = F.season ? F.season.awards : {};
   F.history.unshift({ year: F.year, champ, runner, mvp: a.mvp, dpoy: a.dpoy, roy: a.roy, fmvp: fmvpId, user: { w: TM(F.userTid).w, l: TM(F.userTid).l, po: playoffFinish(F.userTid) } });
@@ -5976,6 +6033,7 @@ function progress(p, dev) {
   p.age++; p.peak = Math.max(p.peak || 0, p.ovr);
   p.pot = Math.max(p.ovr, Math.round(p.pot + gauss() * 1.5 - (age > 26 ? 1.5 : 0)));
   if (age >= 28) p.pot = Math.max(p.ovr, Math.min(p.pot, p.ovr + 2));
+  if (p.id === F.legacyPid && F.mode === 'legacy') { const caps = capsFor(p); ATTRS.forEach(k => { if (p.a[k] > caps[k] && p.a[k] > old[k]) p.a[k] = Math.max(old[k], caps[k]); }); p.ovr = calcOvr(p); p.pot = Math.max(p.ovr, capPotential(p)); }
   refreshBadges(p);
 }
 function careerTot(p) { const t = { gp: 0, pts: 0, reb: 0, ast: 0 }; p.career.forEach(c => { t.gp += c[2]; t.pts += c[4]; t.reb += c[5]; t.ast += c[6]; }); return t; }
@@ -6044,19 +6102,78 @@ FR.startNextSeason = function () {
 
 // ---------- legacy ----------
 FR.upgradeCost = v => Math.round(40 + Math.max(0, v - 55) * 4.5 + Math.max(0, v - 80) * 9 + Math.max(0, v - 90) * 15);
-FR.upgrade = function (k) { const p = PL(F.legacyPid); if (!p || p.a[k] >= 99) return; const c = FR.upgradeCost(p.a[k]); if (p.xp < c) return; p.xp -= c; p.a[k]++; p.ovr = calcOvr(p); p.peak = Math.max(p.peak || 0, p.ovr); p.pot = Math.max(p.pot, p.ovr); refreshBadges(p); };
+FR.upgrade = function (k) { const p = PL(F.legacyPid); if (!p || p.a[k] >= 99 || p.a[k] >= capsFor(p)[k]) return; const c = FR.upgradeCost(p.a[k]); if (p.xp < c) return; p.xp -= c; PROF.spend(p, k, c); p.a[k]++; p.ovr = calcOvr(p); p.peak = Math.max(p.peak || 0, p.ovr); p.pot = Math.max(p.pot, p.ovr, capPotential(p)); refreshBadges(p); PROF.save(p); };
+// cap lifts (All-Star, MVP, a title, every 10 seasons): +2 to one attribute's cap, never past 99 or 6 over the body cap
+FR.capLift = function (k) { const p = PL(F.legacyPid); if (!p || !(p.lifts > 0)) return 'No cap lifts to use.'; const before = capsFor(p)[k]; p.capLift = p.capLift || {}; p.capLift[k] = (p.capLift[k] || 0) + 2; if (capsFor(p)[k] === before) { p.capLift[k] -= 2; return 'That cap is already at its limit.'; } p.lifts--; PROF.note(p, 'lift', k); p.pot = Math.max(p.pot, capPotential(p)); PROF.save(p); return null; };
+// height/weight/wingspan change for the Be the Star player: caps move; upgrades above a lower cap are refunded and parked,
+// and come back automatically if the cap rises again, so changing and changing back returns every number exactly
+FR.rebody = function (p, body) {
+  Object.assign(p, body); const caps = capsFor(p), P = PROF.get(p);
+  ATTRS.forEach(k => { while (p.a[k] > caps[k]) { const i = P.ups.map(u => u[0]).lastIndexOf(k); if (i < 0) break; const u = P.ups.splice(i, 1)[0]; P.park.push(u); p.a[k]--; p.xp += u[1]; } });
+  for (let i = P.park.length - 1; i >= 0; i--) { const u = P.park[i]; if (p.a[u[0]] < caps[u[0]] && p.xp >= u[1] && FR.upgradeCost(p.a[u[0]]) === u[1]) { P.park.splice(i, 1); P.ups.push(u); p.a[u[0]]++; p.xp -= u[1]; i = P.park.length; } }
+  p.ovr = calcOvr(p); p.pot = Math.max(p.ovr, capPotential(p)); refreshBadges(p); PROF.save(p);
+};
+// daily workout in practice: 15-30 XP once per game day
+FR.workoutXP = function (makes, att) { const p = F && F.mode === 'legacy' && PL(F.legacyPid); if (!p) return 0; const xp = Math.round(clamp(15 + makes * 0.6 + (att ? makes / att * 6 : 0), 15, 30)); return PROF.gain(p, 'w' + F.year + '.' + F.phase + '.' + F.day, 'workout', xp) ? xp : 0; };
+
+// ---------- player profile: the Be the Star player's own save (fc27.player.<uid>) ----------
+// XP is a list of events with ids (a game day counts once), upgrades are a list too; the XP bank is always gains minus spends.
+// Three rotating copies, each read back after writing. It survives a broken or overwritten league slot, and exports to a file.
+const PROF = {
+  key: u => 'fc27.player.' + u, cache: {},
+  get(p) {
+    if (!p.uid) p.uid = 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    let P = this.cache[p.uid] || this.read(p.uid);
+    if (!P) {   // first time (or migrating a career from before profiles): today's ratings are the starting build, today's XP is carried over
+      P = { v: 1, uid: p.uid, ev: [['start', 'carry', p.xp || 0, Date.now()]], ups: [], park: [], notes: [], base: Object.assign({}, p.a) };
+      if (!p.arch && !p.capFloor) p.capFloor = Object.assign({}, p.a);
+    }
+    return (this.cache[p.uid] = P);
+  },
+  read(u) { for (const k of ['', '.b1', '.b2']) { try { const o = JSON.parse(Store.raw(this.key(u) + k) || 'null'); if (o && o.v && Array.isArray(o.ev)) return o; } catch (e) { } } return null; },
+  bank(P) { return P.ev.reduce((a, e) => a + e[2], 0) - P.ups.reduce((a, u) => a + u[1], 0); },
+  gain(p, id, src, xp) { const P = this.get(p); if (P.ev.some(e => e[0] === id)) return false; P.ev.push([id, src, xp, Date.now()]); p.xp = (p.xp || 0) + xp; return true; },
+  spend(p, k, c) { this.get(p).ups.push([k, c, Date.now()]); },
+  note(p, what, k) { this.get(p).notes.push([what, k, Date.now()]); },
+  save(p) {
+    const P = this.get(p); Object.assign(P, { name: pname(p), a: Object.assign({}, p.a), xp: p.xp, body: { ht: p.ht, wt: p.wt, wingIn: p.wingIn, arch: p.arch || null, pos: p.pos, hand: p.hand }, capLift: p.capLift || {}, lifts: p.lifts || 0, capFloor: p.capFloor || null, look: p.look || null, ts: Date.now() });
+    const s = JSON.stringify(P), k = this.key(P.uid);
+    const old = Store.raw(k); if (old) { const b1 = Store.raw(k + '.b1'); if (b1) Store.setRaw(k + '.b2', b1); Store.setRaw(k + '.b1', old); }
+    if (!Store.setRaw(k + '.tmp', s)) return false; if (Store.raw(k + '.tmp') !== s) return false;   // write, read back, then replace the main copy
+    Store.setRaw(k, s); Store.del(k + '.tmp'); return true;
+  },
+  // on load: the profile is the truth for XP (bank = gains - spends) and, when it is newer than the league save, for ratings
+  reconcile(p, leagueTs) {
+    const P = this.read(p.uid); if (!P) { this.get(p); this.save(p); return null; } this.cache[p.uid] = P;
+    let msg = null; const bank = this.bank(P);
+    if (Math.round(p.xp || 0) !== Math.round(bank)) { p.xp = bank; msg = 'XP restored from your player profile.'; }
+    if (P.a && P.ts && leagueTs && P.ts > leagueTs + 1000) { const was = JSON.stringify(p.a); ATTRS.forEach(k => { if (P.a[k] != null) p.a[k] = P.a[k]; }); if (JSON.stringify(p.a) !== was) msg = 'Ratings restored from your player profile (the league save was older).'; if (P.capLift) p.capLift = P.capLift; if (P.lifts != null) p.lifts = P.lifts; }
+    p.ovr = calcOvr(p); refreshBadges(p); return msg;
+  },
+  export(p) { this.save(p); return JSON.stringify({ kind: 'hudson-goata-player', v: 1, profile: this.get(p) }, null, 1); },
+  import(p, text) {
+    const o = JSON.parse(text); if (!o || o.kind !== 'hudson-goata-player' || !o.profile || !Array.isArray(o.profile.ev)) throw new Error('Not a Hudson Goata player file.');
+    const P = o.profile; P.uid = p.uid; this.cache[p.uid] = P; if (P.a) ATTRS.forEach(k => { if (P.a[k] != null) p.a[k] = clamp(+P.a[k], 25, 99); });
+    if (P.body) ['ht', 'wt', 'wingIn', 'hand'].forEach(k => { if (P.body[k] != null) p[k] = P.body[k]; }); if (P.body && P.body.arch) p.arch = P.body.arch;
+    p.capLift = P.capLift || {}; p.lifts = P.lifts || 0; p.capFloor = P.capFloor || null; p.xp = this.bank(P); p.ovr = calcOvr(p); refreshBadges(p); this.save(p);
+  }
+};
+FR.PROF = PROF;
+
 FR.hofMeter = function (p) { const L = LG(); const c = careerTot(p); const cnt = s => p.awards.filter(a => a.indexOf(s) > 0).length; return c.pts / (L.female ? 350 : 1000) + c.reb / (L.female ? 700 : 2000) + c.ast / (L.female ? 500 : 1500) + cnt(' MVP') * 6 - cnt('Finals MVP') * 3 + cnt('Champion') * 2.5 + cnt('Defensive') * 2; };
 
 // ---------- saves ----------
 const slotKey = i => 'fc27.slot.' + i;
 FR.slotMeta = function (i) { try { const raw = Store.raw(slotKey(i)); if (!raw) return null; const o = JSON.parse(raw); return o.meta || null; } catch (e) { return { corrupt: true }; } };
 FR.save = function () {
-  if (!F) return false; F.pidn = PIDN;
+  if (!F) return false; F.pidn = PIDN; if (F.mode === 'legacy' && F.legacyPid != null && F.players[F.legacyPid]) PROF.save(F.players[F.legacyPid]);
   const t = TM(F.userTid);
   const meta = { lid: F.lid, mode: F.mode, team: t.city + ' ' + t.name, abbr: t.abbr, c1: t.c1, year: F.year, w: t.w, l: t.l, phase: F.phase, ts: Date.now(), player: F.legacyPid && PL(F.legacyPid) ? pname(PL(F.legacyPid)) : null };
   const data = JSON.stringify(F, saveNum); const payload = '{"v":2,"chk":' + JSON.stringify(hashStr(data)) + ',"meta":' + JSON.stringify(meta) + ',"data":' + data + '}';
-  const old = Store.raw(slotKey(F.slot)); if (old) Store.setRaw(slotKey(F.slot) + '.bak', old);
+  const old = Store.raw(slotKey(F.slot)); if (old) { const b1 = Store.raw(slotKey(F.slot) + '.bak'); if (b1 && !Store.setRaw(slotKey(F.slot) + '.bak2', b1)) Store.del(slotKey(F.slot) + '.bak2'); Store.setRaw(slotKey(F.slot) + '.bak', old); }
   let ok = Store.setRaw(slotKey(F.slot), payload);
+  if (ok && Store.raw(slotKey(F.slot)) !== payload) ok = false;   // read it back
+  if (!ok) Store.del(slotKey(F.slot) + '.bak2');   // out of room: the oldest backup goes first
   if (!ok) { Store.del(slotKey(F.slot) + '.bak'); F.retired = F.retired.slice(0, 120); F.news = F.news.slice(0, 30); const d2 = JSON.stringify(F, saveNum); ok = Store.setRaw(slotKey(F.slot), '{"v":2,"chk":' + JSON.stringify(hashStr(d2)) + ',"meta":' + JSON.stringify(meta) + ',"data":' + d2 + '}'); }
   return ok;
 };
@@ -6065,13 +6182,15 @@ const saveNum = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.r
 function parseSlot(raw) { const o = JSON.parse(raw); if (!o || !o.data) throw new Error('shape'); const str = typeof o.data === 'string' ? o.data : JSON.stringify(o.data); if (hashStr(str) !== o.chk) throw new Error('checksum'); const d = typeof o.data === 'string' ? JSON.parse(o.data) : o.data; if (!d.teams || !d.players) throw new Error('shape'); return d; }
 FR.load = function (i) {
   let d = null, recovered = false;
-  try { d = parseSlot(Store.raw(slotKey(i))); } catch (e) { try { d = parseSlot(Store.raw(slotKey(i) + '.bak')); recovered = true; } catch (e2) { return { ok: false }; } }
+  try { d = parseSlot(Store.raw(slotKey(i))); } catch (e) { try { d = parseSlot(Store.raw(slotKey(i) + '.bak')); recovered = true; } catch (e2) { try { d = parseSlot(Store.raw(slotKey(i) + '.bak2')); recovered = true; } catch (e3) { return { ok: false }; } } }
   if (!LEAGUES[d.lid]) return { ok: false, gone: true };
   F = d; F.slot = i; if (!F.opt) F.opt = optDefaults(); if (!F.rel) F.rel = { coach: 55, team: 60, mgmt: 55 }; PIDN = F.pidn || (Math.max(...Object.keys(F.players).map(Number)) + 1);
+  let pmsg = null; const me = F.mode === 'legacy' && F.legacyPid != null && F.players[F.legacyPid];
+  if (me) { let meta = null; try { meta = JSON.parse(Store.raw(slotKey(i)) || '{}').meta; } catch (e) { } pmsg = PROF.reconcile(me, recovered ? 1 : meta && meta.ts); if (pmsg) FR.save(); }
   if (recovered) FR.save();
-  return { ok: true, recovered };
+  return { ok: true, recovered, pmsg };
 };
-FR.deleteSlot = i => { Store.del(slotKey(i)); Store.del(slotKey(i) + '.bak'); };
+FR.deleteSlot = i => { Store.del(slotKey(i)); Store.del(slotKey(i) + '.bak'); Store.del(slotKey(i) + '.bak2'); };
 
 // helper to build a team object for the live engine
 FR.liveTeam = function (tid) { const t = TM(tid); return { name: t.name, city: t.city, abbr: t.abbr, c1: t.c1, c2: t.c2, players: t.roster.map(PL).filter(Boolean), lineup: t.lineup.slice() }; };
@@ -6873,7 +6992,7 @@ class Game {
         if (inR || s.shootP) { p.attack = 0; this.beginShot(p, true, { dir: { x: s.mx, y: s.my }, power: true }); return; }
         if (s.pass || s.click || s.slot >= 0 || s.lob || s.move) p.attack = 0;   // any other action cancels the attack
       }
-      else if (s.shootP && s.sprint && !s.fltP && !isThree(p.x, p.y, p.ti) && this.dB(p) > 11.5 && this.dB(p) < 23 && !p.post) { p.attack = 1.6; this.dbg('shot', true, 'attacking the rim'); const d = this.dB(p); s.mx = (bX(p.ti) - p.x) / d; s.my = (25 - p.y) / d; }
+      else if (s.shootP && s.sprint && !s.fltP && this.dB(p) > 11.5 && this.dB(p) < 60 && !p.post) { p.attack = clamp(this.dB(p) / 11, 1.6, 4.5);   /* Shift+Space from anywhere outside finishing range attacks the rim (a jumper is plain Space) */ this.dbg('shot', true, 'attacking the rim'); const d = this.dB(p); s.mx = (bX(p.ti) - p.x) / d; s.my = (25 - p.y) / d; }
       else if (s.shootP || s.fltP) this.beginShot(p, true, { dir: { x: s.mx, y: s.my }, power: s.sprint, float: !!s.fltP });
       else if (s.pass || s.click || s.slot >= 0) { const tg = this.passTarget(p, s); if (tg) this.pass(p, tg, false, false, false, { type: s.sprint && SETTINGS.passType !== 'auto-only' ? 'bounce' : null, human: true }); else this.dbg('pass', false, 'no teammate'); }
       else if (s.lob) { const tg = this.lobTarget(p, s); if (tg) this.pass(p, tg, true, false, false, { human: true }); }
@@ -7137,7 +7256,7 @@ class Game {
       c *= (0.6 + dA / 200) * clamp(1 + len * (t === 'floater' ? 0.08 : t === 'layup' || t === 'dunk' ? 0.3 : 0.18), 0.6, 1.5);
       if (p.js && (t === 'three' || t === 'mid' || t === 'close')) c *= p.js.cont; if (p.postAdv > this.t) c *= 0.55; if (p.ufake > this.t && df.z > 0.3) c *= 0.25;
       if (df.z > 0.4) c *= 1.2; if (df.armsUp > 0.5) c *= 1.08; if (Math.hypot(df.vx, df.vy) > 9 && df.z < 0.3) c *= 0.65; if (df.stumble > 0) c *= 0.2;
-      if (hasBadge(df.d, 'Lockdown')) c *= 1.12; if (hasBadge(p.d, 'Deadeye') && t === 'three') c *= 0.6; if (t === 'dunk' && hasBadge(p.d, 'Posterizer')) c *= 0.7;
+      c *= bdg(df.d, 'Lockdown', 1.12); if (t === 'three') c *= bdg(p.d, 'Deadeye', 0.6); if (t === 'dunk') c *= bdg(p.d, 'Posterizer', 0.7);
       c = clamp(c, 0, 1.3); pr *= 1 - ({ dunk: 0.3, layup: 0.42, floater: 0.3 }[t] || 0.4) * c * DEF.contest;
     }
     if (t === 'layup' || t === 'dunk' || t === 'close' || t === 'hook') { const th = this.rimThreat(p); parts.rim = th; pr *= 1 - 0.2 * clamp(th - 0.3, 0, 1) * (t === 'dunk' ? 0.6 : 1); }
@@ -7210,7 +7329,7 @@ class Game {
     if (!blocker && cd && cd.dd < 2.8 && this.mode !== 'shootaround') {
       const inside = info.type === 'layup' || info.type === 'dunk';
       let fp = (0.04 + (cd.d.z > 0.3 ? 0.05 : 0) + (inside ? 0.07 : 0)) * FOUL.shoot * slm('foul') * (inside ? clamp(0.8 + (this.PH(p).str - this.PH(cd.d).str) / 150, 0.6, 1.3) : 1);
-      if (RNG() < fp) { foul = true; fouler = cd.d; if (!green) pr *= hasBadge(p.d, 'Posterizer') && info.type === 'dunk' ? 0.9 : 0.5; }
+      if (RNG() < fp) { foul = true; fouler = cd.d; if (!green) pr *= info.type === 'dunk' ? 0.5 + 0.38 * badgeK(p.d, 'Posterizer') : 0.5; }
     }
     const make = green || (!blocker && RNG() < pr);
     if (green) { this.greens = (this.greens || 0) + 1; p.green = true; }
@@ -7239,7 +7358,7 @@ class Game {
     for (const d of this.teams[1 - p.ti].on) {
       const dist = Math.hypot(d.x - p.x, d.y - p.y); if (dist > 3.4 || d.z < 0.6) continue;
       const reach = this.reach(d) + (this.PH(d).wing - this.PH(d).ht) / 24; if (reach + 0.7 < rel) continue;
-      let ch = (0.02 + d.d.a.blk * 0.0022) * ({ dunk: 0.35, layup: 0.9, close: 0.8, hook: 0.7, mid: 0.45, three: 0.25, floater: 0.35 }[info.type] || 0.5) * (info.fade ? 0.55 : 1) * (hasBadge(d.d, 'Rim Protector') ? 1.3 : 1) * clamp(1 + (reach - rel) * 0.15, 0.6, 1.4) * slm('steal');
+      let ch = (0.02 + d.d.a.blk * 0.0022) * ({ dunk: 0.35, layup: 0.9, close: 0.8, hook: 0.7, mid: 0.45, three: 0.25, floater: 0.35 }[info.type] || 0.5) * (info.fade ? 0.55 : 1) * bdg(d.d, 'Rim Protector', 1.3) * clamp(1 + (reach - rel) * 0.15, 0.6, 1.4) * slm('steal');
       if (RNG() < ch) return d;
     }
     return null;
@@ -7401,7 +7520,7 @@ class Game {
     if (!tip && !safe) {
       const a = from.d.a, acc = (a.pas * 0.7 + a.hdl * 0.1 + a.iq * 0.2) / 100, cd = this.closestDef(from), press = cd ? clamp((5 - cd.dd) / 4, 0, 1) : 0;
       const d = Math.hypot(plan.tx - from.x, plan.ty - from.y), moving = Math.hypot(from.vx, from.vy) > 9 ? 1.2 : 1;
-      const err = (0.15 + d * 0.018) * (1.25 - acc) * (1 + press * 0.8) * (1 + (1 - from.energy)) * moving * ({ lob: 1.35, skip: 1.15, outlet: 1.1, bounce: 1.1 }[type] || 1) * (hasBadge(from.d, 'Dimer') ? 0.6 : 1);
+      const err = (0.15 + d * 0.018) * (1.25 - acc) * (1 + press * 0.8) * (1 + (1 - from.energy)) * moving * ({ lob: 1.35, skip: 1.15, outlet: 1.1, bounce: 1.1 }[type] || 1) * bdg(from.d, 'Dimer', 0.6);
       plan.tx = clamp(plan.tx + gauss() * err, 0.5, 93.5); plan.ty = clamp(plan.ty + gauss() * err, 0.5, 49.5); plan.tz += gauss() * err * 0.25;
       plan.err = err;
     }
@@ -7436,7 +7555,7 @@ class Game {
       P.chk.push(d);
       if (d.ti === P.from.ti) { if (body) { this.catchPass(d, P); return; } continue; }   // a teammate standing in the lane gets it
       const pre = P.pre ? P.pre.get(d) : 0, q = body ? 1 : clamp(1 - hd / handR, 0, 1);   // how cleanly he gets to it
-      let ch = (body ? 0.3 : (0.025 + d.d.a.stl * 0.0015) * (0.4 + q)) * (1 + (pre || 0)) * DEF.intercept * slm('steal') * (1.1 - P.from.d.a.pas * 0.003) * (hasBadge(P.from.d, 'Dimer') ? 0.75 : 1) * (hasBadge(d.d, 'Glove') ? 1.2 : 1) * (P.lob ? 0.6 : 1);
+      let ch = (body ? 0.3 : (0.025 + d.d.a.stl * 0.0015) * (0.4 + q)) * (1 + (pre || 0)) * DEF.intercept * slm('steal') * (1.1 - P.from.d.a.pas * 0.003) * bdg(P.from.d, 'Dimer', 0.75) * bdg(d.d, 'Glove', 1.2) * (P.lob ? 0.6 : 1);
       const roll = RNG(); this.pst = this.pst || { steal: 0, defl: 0, miss: 0, touch: 0 }; this.pst.touch++;
       if (roll < ch) { this.pst.steal++; d.s.stl++; P.from.s.to++; this.grab(d, false); Snd.crowdEvent('steal', d.ti === this.home); const txt = call('steal', pname(d.d)); this.feed(txt, true); this.highlight(txt); this.pop(d, 'STEAL', '#f0a23b'); return; }
       if (roll < ch * 1.8 || body) { this.pst.defl++;   // deflection: the ball keeps going but off line and slower
@@ -7476,7 +7595,7 @@ class Game {
     if (p.cool.st > 0) return; p.cool.st = 0.85; p.reach = 0.3;
     const h = this.ball.h; if (!h || h.ti === p.ti) return;
     const d = Math.hypot(p.x - h.x, p.y - h.y); if (d > 4.3) return;
-    let ch = (0.06 + (p.d.a.stl - h.d.a.hdl) * 0.0035) * DEF.steal * slm('steal'); if (hasBadge(p.d, 'Glove')) ch *= 1.3; if (h.st === 'shoot') ch *= 0.4; if (this.era.handCheck) ch *= 1.1;
+    let ch = (0.06 + (p.d.a.stl - h.d.a.hdl) * 0.0035) * DEF.steal * slm('steal'); ch *= bdg(p.d, 'Glove', 1.3); if (h.st === 'shoot') ch *= 0.4; if (this.era.handCheck) ch *= 1.1;
     ch = clamp(ch, 0.02, 0.45);
     const bx = bX(h.ti); const behind = (p.x - h.x) * (bx - h.x) + (p.y - h.y) * (25 - h.y) < 0;
     const fch = (0.07 + (behind ? 0.08 : 0)) * FOUL.reach * slm('foul');
@@ -7616,7 +7735,7 @@ class Game {
     const typeK = ({ cross: 1, behind: 1.1, btwn: 0.8, inout: 0.9, hesi: 1.05, spin: 1.15, sizeup: 0.55, sb: 0.95, side: 0.85, retreat: 0.25, launch: 1 }[m.type] || 1) * (m.pk && m.pk.beat[m.type] || 1) * (1 + 0.12 * (m.combo || 0) * (m.pk ? m.pk.chain : 1)) * (m.type === 'launch' && !this.inStance(def) ? 1.35 : 1);
     const gap = (p.d.a.hdl - def.d.a.perD) / 100, tight = clamp((6.5 - dd) / 4, 0, 1);
     const iq = def.human ? 0.75 : IQ[this.diff];
-    const beat = clamp((0.26 + gap * 1.2) * typeK * (1.25 - iq * 0.55) * (0.7 + 0.5 * tight) * (hasBadge(p.d, 'Handles for Days') ? 1.25 : 1), 0.04, 0.8);
+    const beat = clamp((0.26 + gap * 1.2) * typeK * (1.25 - iq * 0.55) * (0.7 + 0.5 * tight) * bdg(p.d, 'Handles for Days', 1.25), 0.04, 0.8);
     const r = RNG();
     if (m.type !== 'retreat' && m.type !== 'launch' && r < beat * 0.22 * (def.human ? 0.6 : 1)) { p.mvRes = 'ankles'; def.stumble = 0.85; const txt = call('ankles', pname(p.d)); this.feed(txt, true); this.highlight(txt); this.pop(def, 'ANKLES', '#f0a23b'); Snd.crowdEvent('ankles', p.ti === this.home); this.hype = Math.max(this.hype, 0.8); }
     else if (r < beat) { p.mvRes = 'beat'; if (!def.human) { def.slow = 0.45 + 0.3 * (1 - iq); def.think = (0.25 + 0.12 * (1 - iq)) * DEF.beatRecover; def.tx = def.x + def.vx * 0.45; def.ty = def.y + def.vy * 0.45; } this.pop(p, 'Blow-by', '#9fe2bf'); }
@@ -8162,7 +8281,7 @@ class Game {
         if (m) {
           const u = clamp(m.t / m.dur, 0, 1), e = u * u * (3 - 2 * u);
           const hz = p.h * 0.42, bz = Math.abs(Math.cos(u * Math.PI)); top = hz; ph = u; fwd = 0.6;
-          if (m.type === 'cross') { lat = lerp(m.from, m.to, e) * 0.95; fwd = 0.85 + 0.95 * Math.sin(u * Math.PI); z = 0.39 + (hz - 0.39) * bz; }   // the V crosses well in front of both feet
+          if (m.type === 'cross') { lat = lerp(m.from, m.to, e) * 0.95; fwd = 1.2 + (0.6 + Math.min(1.1, Math.hypot(p.vx, p.vy) * 0.085)) * Math.sin(u * Math.PI);   /* on the run the V is pushed out past the striding front foot */  z = 0.39 + (hz - 0.39) * bz; }   // the V crosses well in front of both feet
           else if (m.type === 'btwn') { lat = lerp(m.from, m.to, e) * 1.05; fwd = 0.72 + 0.5 * lat * m.from / 1.05; z = 0.39 + (hz * 0.72 - 0.39) * Math.min(bz, Math.pow(Math.min(1, Math.abs(lat)), 2.5)); }   // wide outside the legs, LOW through the gap (where the shins are far apart), up outside the front leg
           else if (m.type === 'behind') { const a = u * Math.PI; lat = m.from * Math.cos(a) * 1.05; fwd = 0.55 * Math.cos(a) - 1.15 * Math.sin(a); z = 0.39 + (hz - 0.39) * bz; }
           else if (m.type === 'inout') { lat = m.from * (0.95 - 0.85 * Math.sin(u * Math.PI)); fwd = 0.7; z = hz * (0.75 + 0.2 * Math.sin(u * Math.PI)); }
@@ -8170,7 +8289,7 @@ class Game {
           else if (m.type === 'sizeup') { const a = u * Math.PI * 2; lat = m.from * Math.cos(a) * 1.05; fwd = 0.72 + 0.5 * lat * m.from / 1.05; z = 0.39 + (hz * 0.7 - 0.39) * Math.pow(Math.abs(Math.cos(a)), 2.5); ph = (u * 2) % 1;
             hand = Math.abs(lat) > 0.12 ? Math.sign(lat) : (b.dHand || hand);   // the ball goes across and back: the hand it is on owns it
             if (!m.b2 && u > 0.75) { m.b2 = true; if (!this.attract) Snd.dribble(b.x, b.y, 8, hand); } }
-          else { lat = lerp(m.from, m.to, e) * 0.6; fwd = 0.3 - 0.32 * Math.sin(u * Math.PI); z = hz * (0.85 - 0.1 * Math.sin(u * Math.PI)); }   // spin: the ball is pulled in tight to the hip (protected) as the body turns, and changes hands behind the turn
+          else { const a2 = Math.PI * e; lat = m.from * 1.0 * Math.cos(a2); fwd = 0.3 * Math.cos(a2) - 1.0 * Math.sin(a2); z = hz * 0.97; }   // spin: the ball rides on the hip of the hand it started in, then wraps BEHIND the body to the other hand - never through the legs
           if (!m.bounced && u > (m.type === 'sizeup' ? 0.25 : 0.5) && (m.type === 'cross' || m.type === 'btwn' || m.type === 'behind' || m.type === 'sizeup')) { m.bounced = true; if (!this.attract) Snd.dribble(b.x, b.y, 10, hand); }
         } else {
           // plain dribble: pushed out of the hand (fast), floor at F, rises and slows into the hand at the top
@@ -8212,7 +8331,7 @@ class Game {
           if (p.st === 'shoot' || p.stumble > 0) continue;
           const d = Math.hypot(p.x - b.x, p.y - b.y); if (d > 2.0 || b.z > this.reach(p) + 0.3) continue;
           const PP = this.PH(p), sealed = b.reb && this.sealedBy(p), boxing = b.reb && p.box && Math.hypot(p.box.x - p.x, p.box.y - p.y) < 3;
-          const s = p.d.a.reb * (hasBadge(p.d, 'Board Man') ? 1.25 : 1) + (PP.reach - 100) * 0.8 + (PP.str - 55) * 0.18 + rnd(0, 40) - d * 10 + (p.z > 0.3 ? 10 : 0) - (sealed ? 30 : 0) + (boxing ? 10 : 0) + (b.reb && p.ti !== b.shotTi ? 18 : 0);
+          const s = p.d.a.reb * bdg(p.d, 'Board Man', 1.25) + (PP.reach - 100) * 0.8 + (PP.str - 55) * 0.18 + rnd(0, 40) - d * 10 + (p.z > 0.3 ? 10 : 0) - (sealed ? 30 : 0) + (boxing ? 10 : 0) + (b.reb && p.ti !== b.shotTi ? 18 : 0);
           if (s > bs) { bs2 = bs; p2 = best; bs = s; best = p; } else if (s > bs2) { bs2 = s; p2 = p; }
         }
         if (best && b.reb && p2 && p2.ti !== best.ti && best.z > 0.3 && p2.z > 0.3 && b.z > 8 && bs - bs2 < 14 && RNG() < 0.55) {   // two players up together: it gets tipped out
@@ -10571,8 +10690,12 @@ TABS.player = () => {
   const p = PL(F.legacyPid); if (!p) return `<section class="card"><h3>Career over</h3><p>${F.legacyDone ? esc(F.legacyDone.name) + ' has retired.' : ''}</p></section>`;
   const hof = FR.hofMeter(p); const c = FR.careerTot(p);
   return `<div class="dash"><div class="dash-main"><section class="card"><h3>Your player</h3><div class="btnrow"><button class="btn primary" data-a="myLook">Customize Player</button></div><p class="hint">Opens the editing room: hair, skin, build, shoes, sleeves and other gear.</p></section>${careerCards(p)}<section class="card"><h3>Upgrade attributes</h3><p>Available XP: <b class="xp">${p.xp || 0}</b>. Earn XP every game from your stat line and wins; simulated games count too.</p>
-    <div class="attrs">${ATTRS.map(k => { const cost = FR.upgradeCost(p.a[k]); return `<div class="attr"><span>${ATTR_LABEL[k]}</span><div class="bar"><i style="width:${p.a[k]}%"></i></div><b>${p.a[k]}</b><button class="btn sm ${p.xp >= cost && p.a[k] < 99 ? 'primary' : 'ghost'}" data-a="upg" data-v="${k}" ${p.xp >= cost && p.a[k] < 99 ? '' : 'disabled'}>+1 · ${cost}</button></div>`; }).join('')}</div></section>
-    <section class="card"><h3>Badges</h3><div class="badges">${BADGES.map(b => `<div class="badge ${p.badges.includes(b.id) ? 'got' : ''}"><b>${b.id}</b><span>${b.desc}</span><em>${p.badges.includes(b.id) ? 'Unlocked' : `Needs ${ATTR_LABEL[b.attr]} ${b.min} (now ${p.a[b.attr]})`}</em></div>`).join('')}</div></section></div>
+    ${(() => { const caps = capsFor(p), why = k => (CAP_SLOPE[k] || k === 'dnk') ? 'height' : (k === 'blk' || k === 'stl') ? 'wingspan' : (k === 'intD' || k === 'reb') ? 'weight' : 'archetype';
+      return `<p class="pot-line">Overall <b>${p.ovr}</b> → Potential <b>${capPotential(p)}</b>${p.lifts > 0 ? ` · <span class="good">${p.lifts} cap lift${p.lifts > 1 ? 's' : ''} to use (+2 to one cap)</span>` : ''}</p><div class="attrs">${ATTRS.map(k => { const cost = FR.upgradeCost(p.a[k]), cap = caps[k], at = p.a[k] >= cap || p.a[k] >= 99, can = p.xp >= cost && !at;
+        return `<div class="attr"><span>${ATTR_LABEL[k]}</span><div class="bar capbar2" title="Cap ${cap}"><i style="width:${p.a[k]}%"></i><s style="left:${cap}%"></s></div><b>${p.a[k]}<em class="dim">/${cap}</em></b>${at ? `<span class="hint capnote">Capped by ${why(k)}: ${htStr(p.ht)} max ${cap}</span>` : `<button class="btn sm ${can ? 'primary' : 'ghost'}" data-a="upg" data-v="${k}" ${can ? '' : 'disabled'}>+1 · ${cost}</button>`}${p.lifts > 0 && cap < 99 ? `<button class="btn sm ghost" data-a="capLift" data-v="${k}" title="Use a cap lift">+2 cap</button>` : ''}</div>`; }).join('')}</div>`; })()}</div></section>
+    <section class="card"><h3>Badges</h3><div class="badges">${BADGES.map(b => { const t = badgeTier(p, b.id), mx = badgeMaxTier(p, b.id), nx = t < mx ? BADGE_TIERS[t] : null;
+      return `<div class="badge ${t ? 'got tier' + t : ''}"><b>${b.id}${t ? ` · ${BADGE_TIER_NAME[t]}` : ''}</b><span>${b.desc}</span><em>${nx ? `${BADGE_TIER_NAME[t + 1]} at ${ATTR_LABEL[b.attr]} ${nx} (now ${p.a[b.attr]})` : t ? 'Top tier for your build' : ''}${mx < 4 ? ' · max ' + BADGE_TIER_NAME[mx] : ' · can reach Hall of Fame'}</em></div>`; }).join('')}</div><p class="hint">Tiers: Bronze 75, Silver 82, Gold 88, Hall of Fame 94. Your archetype's signature badges can reach Hall of Fame; the others stop at Silver.</p></section>
+    <section class="card"><h3>Practice & your player file</h3><div class="btnrow"><button class="btn" data-a="frWorkout">Daily workout (15–30 XP)</button><button class="btn ghost" data-a="profExport">Export player</button><label class="btn ghost">Import player<input type="file" accept=".json,application/json" data-c="profImport" hidden></label></div><p class="hint">The workout is a shooting session on the practice court; it pays XP once per game day. Your player is also saved on his own, with every XP gain and upgrade, so a damaged league save can't take him with it. Export makes a small file you can import in another browser.</p></section></div>
     <aside class="dash-side"><section class="card"><h3>${esc(pname(p))}</h3><div class="kv"><span>Position</span><b>${p.pos} · ${htStr(p.ht)} · ${p.wt} lb</b></div><div class="kv"><span>Age</span><b>${p.age}</b></div><div class="kv"><span>Overall</span>${ovrB(p.ovr)}</div><div class="kv"><span>Contract</span><b>${money(p.sal)} · ${p.yrs} yr</b></div><div class="kv"><span>Career</span><b>${c.gp} GP · ${c.pts} PTS · ${c.reb} REB · ${c.ast} AST</b></div>
       <div class="meter"><span>Hall of Fame</span><div><i style="width:${clamp(hof / 12 * 100, 0, 100)}%"></i></div><b>${Math.round(clamp(hof / 12 * 100, 0, 100))}%</b></div>
       ${p.age >= 34 ? (S.retAsk ? `<button class="btn danger" data-a="retire">Confirm retirement</button>` : `<button class="btn ghost" data-a="retAsk">Retire</button>`) : ''}</section>
@@ -10797,7 +10920,7 @@ function onGameEnd(res, g) {
     if (me && line && line.min > 0) {   // Be the Star: game grade and the per-game goals
       const won = res.score[ui] > res.score[1 - ui], gr = FR.gradeGame(line, won, res.score[ui] - res.score[1 - ui]);
       const goals = (ctx.goals || []).map(g => Object.assign({}, g, { ok: FR.starGoalMet(g, line) })), bonus = goals.filter(g => g.ok).reduce((a, g) => a + g.xp, 0);
-      me.xp = (me.xp || 0) + bonus; xp += bonus; (me.grades || (me.grades = [])).unshift(gr.g); if (me.grades.length > 20) me.grades.length = 20; F.starGoals = null; FR.save();
+      goals.forEach((g, gi) => { if (g.ok) FR.PROF.gain(me, 'goal' + F.year + '.' + F.phase + '.' + F.day + '.' + gi, 'goal', g.xp); }); FR.PROF.save(me); xp += bonus; (me.grades || (me.grades = [])).unshift(gr.g); if (me.grades.length > 20) me.grades.length = 20; F.starGoals = null; FR.save();
       star = { grade: gr, goals, bonus, name: pname(me) };
     }
     S.post = { teams, score: res.score, box: res.box, hl: res.hl, ot: res.ot, back: 'fr', star, note: xp ? `+${xp} XP earned for ${esc(pname(PL(F.legacyPid)))}${star && star.bonus ? ` (${star.bonus} from game goals)` : ''}.` : '' };
@@ -10808,6 +10931,7 @@ function onGameEnd(res, g) {
 function quitGame() {
   const g = Loop.g; endGameView(); Loop.g = null;
   const ctx = GAMECTX || {};
+  if (ctx.workout && g && g.prac && F) { const xp = FR.workoutXP(g.prac.makes, g.prac.att); FR.save(); S.frMsg = xp ? `Workout done: ${g.prac.makes}/${g.prac.att} made, +${xp} XP.` : 'Workout done. You already collected today\'s workout XP.'; S.tab = 'player'; UI.go('fr'); return; }
   if (ctx.kind === 'fr') { FR.simDay(); FR.save(); S.tab = 'home'; S.frMsg = 'Game simulated after you quit.'; UI.go('fr'); }
   else UI.go(ctx.back || 'main');
 }
@@ -10968,6 +11092,11 @@ ACT.frShoot = () => {
   UI.toast('Shootaround: Tab switches to the next player on your roster. Pause (P) to leave.');
 };
 ACT.greenTry = () => { try { Snd.init && Snd.init(); } catch (e) { } Snd.green(); };
+ACT.capLift = k => { const e = FR.capLift(k); FR.save(); if (e) UI.toast(e); UI.render(); };
+ACT.profExport = () => { const p = PL(F.legacyPid); if (!p) return; const blob = new Blob([FR.PROF.export(p)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (pname(p).replace(/[^A-Za-z0-9 _-]/g, '') || 'player') + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+CHG.profImport = (v, el) => { const f = el.files && el.files[0], p = PL(F.legacyPid); if (!f || !p) return; f.text().then(t => { try { FR.PROF.import(p, t); FR.save(); UI.toast('Player imported.'); } catch (e) { UI.toast(e.message || 'That file could not be read.'); } UI.render(); }); };
+// daily workout: the shootaround with your player; XP is paid when you leave it
+ACT.frWorkout = () => { ACT.frShoot(); if (GAMECTX) GAMECTX.workout = true; UI.toast('Daily workout: make shots, then pause (P) and leave to collect your XP.'); };
 'use strict';
 /* ===== blacktop.js — street mode: pick any players, 1v1 / 2v2 / 3v3 at the park ===== */
 const BT_UNIS = [
@@ -11186,6 +11315,12 @@ const ARCHS = {
   rim: { name: 'Rim protector', pos: 'C', b: { blk: 16, intD: 14, reb: 8, thr: -12, hdl: -10, pas: -6 } },
   glass: { name: 'Rebounding center', pos: 'C', b: { reb: 16, intD: 8, blk: 8, dnk: 6, thr: -12, hdl: -10, mid: -6 } }
 };
+// a new My Career player: about 60 overall, every attribute at least 18 below its cap
+function careerStart(d) {
+  const caps = capsFor(d); let tg = 60, a = null;
+  for (let i = 0; i < 6; i++) { a = archRatings(d, tg); ATTRS.forEach(k => { if (k !== 'stm') a[k] = Math.min(a[k], caps[k] - 18); }); const o = calcOvr({ pos: d.pos, a }); if (Math.abs(o - 60) <= 1) break; tg += (60 - o); }
+  return a;
+}
 const ED_HAIR = [['None', 'Bald'], ['Buzz', 'Buzz cut'], ['Short', 'Short'], ['Afro', 'Afro'], ['Mohawk', 'Mohawk']];
 const ED_COLS = ['#f2f2f2', '#1b1c20', '#c62f35', '#1f4fb4', '#f0b234', '#13868b', '#5b2d8f', '#2e7d32', '#e07a2e', '#8a1c24', '#6b6f78', '#d9c7a3'];
 const ED_LIB = 'fc27.created';
@@ -11256,7 +11391,7 @@ const ED3 = {
   close(keep) { if (this.rig) { this.scene.remove(this.rig.root); if (!this.rig.menuKept) this.rig.dispose(); this.rig = null; } if (!keep) { this.on = false; REN.ed = null; } },
   view(v) { this.yaw = { front: 0, side: Math.PI / 2, back: Math.PI, three: 0.6 }[v] != null ? { front: 0, side: Math.PI / 2, back: Math.PI, three: 0.6 }[v] : this.yaw; },
   draw(dt) {
-    const r = REN.r, d = this.lp.d; if (!this.scene.environment && REN.envArena) this.scene.environment = REN.envArena; if (this.rig) { this.rig.mixer.update(dt); if (!this.drag) this.yaw += dt * (this.spin ? 0.5 : 0); }
+    if (!this.lp || !this.lp.d) return; const r = REN.r, d = this.lp.d; if (!this.scene.environment && REN.envArena) this.scene.environment = REN.envArena; if (this.rig) { this.rig.mixer.update(dt); if (!this.drag) this.yaw += dt * (this.spin ? 0.5 : 0); }
     const h = d.ht / 12, tgt = new THREE.Vector3(0, h * (0.56 - (1 - this.dist) * 0.18), 0), D = (h * 2.4 + 4) * this.dist;
     const stageW = (S.ed && innerWidth > 860) ? innerWidth - 440 : innerWidth; const off = this.menu ? (innerWidth > 860 ? -REN.W * 0.27 : -REN.W * 0.12) : innerWidth > 860 ? (innerWidth - stageW) / 2 : 0;
     this.cam.aspect = REN.W / REN.H; this.cam.setViewOffset(REN.W, REN.H, off, 0, REN.W, REN.H); this.cam.updateProjectionMatrix();
@@ -11274,6 +11409,20 @@ function openEditor(cfg) {
 }
 const edGet = (o, path) => path.split('.').reduce((x, k) => x == null ? x : x[k], o);
 function edPut(o, path, v) { const ks = path.split('.'); let x = o; for (let i = 0; i < ks.length - 1; i++) x = x[ks[i]] = x[ks[i]] || {}; x[ks[ks.length - 1]] = v; }
+// the Build tab: 10 archetype cards, body sliders inside the archetype's range, live ratings against caps, and a scouting report
+function buildTab(d) {
+  const ftin = v => `${Math.floor(v / 12)}'${v % 12}"`, A = ARCH_BODY[d.arch] || ARCH_BODY.creator, caps = capsFor(d), pot = capPotential(d);
+  const card = k => { const B = ARCH_BODY[k], X = ARCHS[k]; return `<button class="arch ${d.arch === k ? 'on' : ''}" data-a="edArch" data-v="${k}"><b>${X.name}</b><span>${X.pos} · ${ftin(B.ht[0])}–${ftin(B.ht[1])}</span><em>${B.elite.slice(0, 3).map(a => ATTR_LABEL[a]).join(' · ')}</em><i>${B.sig.join(', ')}</i></button>`; };
+  const rng2 = (path, lab, a, b, fmt) => `<label class="slider ed-r"><span>${lab}</span><input type="range" min="${a}" max="${b}" step="1" value="${d[path]}" data-i="edSet" data-c="edDone" data-v="${path}"><b id="edv_${path}">${fmt ? fmt(d[path]) : d[path]}</b></label>`;
+  const order = ATTRS.slice().sort((x, y) => caps[y] - caps[x]), strong = order.slice(0, 3), weak = order.filter(k => k !== 'stm').slice(-3);
+  return `<h4>Archetype</h4><div class="archs"><div class="arow">${['playmaker', 'creator', 'shooter', 'twoway', 'slasher', 'lockdown'].map(card).join('')}</div><div class="arow">${['stretch', 'post', 'rim', 'glass'].map(card).join('')}</div></div>
+    <h4>Body</h4>${rng2('ht', 'Height', A.ht[0], A.ht[1], ftin)}${rng2('wt', 'Weight (lb)', 170, 290)}${rng2('wingIn', 'Wingspan', d.ht - 2, d.ht + 8, ftin)}
+    <div class="pn-opts"><label>Hand<select data-c="edSel" data-v="hand"><option value="R" ${d.hand !== 'L' ? 'selected' : ''}>Right</option><option value="L" ${d.hand === 'L' ? 'selected' : ''}>Left</option></select></label><label>Second position<select data-c="edSel" data-v="pos2">${POS.map(p => `<option ${d.pos2 === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
+    <div class="scout"><h4>Scouting report</h4><p class="pot-line">Overall <b>${calcOvr(d)}</b> → Potential <b>${pot}</b></p>
+      <p><b>Strengths:</b> ${strong.map(k => `${ATTR_LABEL[k]} (max ${caps[k]})`).join(', ')}.<br><b>Limits:</b> ${weak.map(k => `${ATTR_LABEL[k]} (max ${caps[k]})`).join(', ')}.<br><b>Badges:</b> ${A.sig.join(' and ')} can reach Hall of Fame; the others stop at Silver.</p>
+      <div class="ed-attrs caps">${ATTRS.map(k => `<div class="attr"><span>${ATTR_LABEL[k]}</span><div class="bar capbar2"><i style="width:${d.a[k]}%"></i><s style="left:${caps[k]}%"></s></div><b>${d.a[k]}<em class="dim">/${caps[k]}</em></b></div>`).join('')}</div>
+      <p class="hint">You start as a rookie, about 60 overall. Every game, played or simmed, earns XP toward these caps. Height moves the caps: taller means more rebounding and blocking, shorter means more handle and speed.</p></div>`;
+}
 SCREENS.editor = () => {
   const E = S.ed; if (!E) return SCREENS.main(); const d = E.d, L = d.look, G = L.gear || (L.gear = {});
   const rng = (path, lab, a, b, st, fmt) => { const v = edGet(d, path); return `<label class="slider ed-r"><span>${lab}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${v}" data-i="edSet" data-c="edDone" data-v="${path}"><b id="edv_${path.replace(/\./g, '_')}">${fmt ? fmt(v) : v}</b></label>`; };
@@ -11282,9 +11431,11 @@ SCREENS.editor = () => {
   const side = (path, lab) => `<label>${lab}<select data-c="edSel" data-v="${path}">${[['', 'None'], ['L', 'Left'], ['R', 'Right'], ['both', 'Both']].map(([k, l]) => `<option value="${k}" ${(edGet(d, path) || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const ftin = v => `${Math.floor(v / 12)}'${v % 12}"`;
   const canRate = E.mode === 'gm-create' || E.mode === 'gm-edit', look = E.mode === 'look';
-  const tabs = [['body', 'Body'], ['face', 'Face & hair'], ['gear', 'Clothing'], ...(look ? [] : [['id', 'Identity'], ['rate', 'Ratings']])];
+  const career = E.mode === 'career';
+  const tabs = career ? [['build', 'Build'], ['body', 'Shape'], ['face', 'Face & hair'], ['gear', 'Clothing'], ['id', 'Identity']] : [['body', 'Body'], ['face', 'Face & hair'], ['gear', 'Clothing'], ...(look ? [] : [['id', 'Identity'], ['rate', 'Ratings']])];
   let body = '';
-  if (E.tab === 'body') body = (look ? '<p class="hint">Height, weight and wingspan are locked for an existing player. Shape and build are cosmetic.</p>' : rng('ht', 'Height', 66, 91, 1, ftin) + rng('wt', 'Weight (lb)', 160, 300, 1) + rng('wingIn', 'Wingspan', d.ht - 4, d.ht + 11, 1, ftin)) +
+  if (E.tab === 'build') body = buildTab(d);
+  else if (E.tab === 'body') body = (look || career ? (career ? '<p class="hint">Height, weight and wingspan are set on the Build tab. Shape and build here are cosmetic.</p>' : E.rebody ? rng('ht', 'Height', E.rebody[0], E.rebody[1], 1, ftin) + rng('wt', 'Weight (lb)', 170, 290, 1) + rng('wingIn', 'Wingspan', d.ht - 2, d.ht + 8, 1, ftin) + '<p class="hint">Changing your body moves your rating caps. Upgrades above a lower cap are refunded to your XP, and come back if you change it back.</p>' : '<p class="hint">Height, weight and wingspan are locked for an existing player. Shape and build are cosmetic.</p>') : rng('ht', 'Height', 66, 91, 1, ftin) + rng('wt', 'Weight (lb)', 160, 300, 1) + rng('wingIn', 'Wingspan', d.ht - 4, d.ht + 11, 1, ftin)) +
     `<div class="pn-opts">${sel('look.build', 'Body type', [['slim', 'Slim'], ['athletic', 'Athletic'], ['muscular', 'Muscular'], ['heavy', 'Heavy']])}</div>` +
     rng('look.shoulder', 'Shoulder width', 0.88, 1.16, 0.01, v => Math.round(v * 100) + '%') + rng('look.arms', 'Arm thickness', 0.85, 1.2, 0.01, v => Math.round(v * 100) + '%') + rng('look.legs', 'Leg thickness', 0.88, 1.15, 0.01, v => Math.round(v * 100) + '%') + rng('look.muscle', 'Muscle definition', 0, 1, 0.05, v => Math.round(v * 100) + '%') +
     (look ? '' : `<p class="hint">Height and wingspan change reach, shot contests and blocks in games; weight changes strength and speed.</p>`);
@@ -11318,17 +11469,18 @@ SCREENS.editor = () => {
 // ---------- actions ----------
 function edChanged(path) {
   const E = S.ed, d = E.d;
-  if (path === 'arch' || path === 'pos' || path === 'tgt' || ((path === 'ht' || path === 'wt' || path === 'wingIn') && E.mode !== 'gm-edit') || (path === 'pot' && E.mode === 'career')) {
-    if (E.mode === 'career') d.tgt = clamp(Math.round(E.base - (d.pot - 80) * 0.45), 40, 80);
-    d.a = archRatings(d, d.tgt);
+  if (E.mode !== 'look' && (path === 'arch' || path === 'pos' || path === 'tgt' || ((path === 'ht' || path === 'wt' || path === 'wingIn') && E.mode !== 'gm-edit') || (path === 'pot' && E.mode === 'career'))) {
+    if (E.mode === 'career') { const B = ARCH_BODY[d.arch] || ARCH_BODY.creator; d.ht = clamp(d.ht, B.ht[0], B.ht[1]); d.wingIn = clamp(d.wingIn, d.ht - 2, d.ht + 8); d.a = careerStart(d); d.pot = capPotential(d); }
+    else d.a = archRatings(d, d.tgt);
   }
-  if (path === 'ht') d.wingIn = clamp(d.wingIn, d.ht - 4, d.ht + 11);
+  if (path === 'ht') d.wingIn = clamp(d.wingIn, d.ht - (E.mode === 'career' || E.rebody ? 2 : 4), d.ht + (E.mode === 'career' || E.rebody ? 8 : 11));
   d.ovr = calcOvr(d);
   ['edOvr', 'edOvr2'].forEach(id => { const el = $(id); if (el) el.textContent = d.ovr; });
   ED3.refresh(path === 'num' || path === 'ln' ? 'uni' : 'look');
 }
 INP.edSet = el => { const p = el.dataset.v; const v = +el.value; edPut(S.ed.d, p, v); const o = $('edv_' + p.replace(/\./g, '_')); if (o) o.textContent = p === 'ht' || p === 'wingIn' ? `${Math.floor(v / 12)}'${v % 12}"` : p.startsWith('look.') && p !== 'look.muscle' ? Math.round(v * 100) + '%' : p === 'look.muscle' ? Math.round(v * 100) + '%' : v; edChanged(p); };
-CHG.edDone = v => { if (v === 'ht' || v === 'tgt' || v === 'pot' || v === 'wt' || v === 'wingIn' || S.ed.tab === 'rate') UI.render(); };
+CHG.edDone = v => { if ((v === 'ht' || v === 'wt' || v === 'wingIn') && S.ed.mode !== 'gm-edit') edChanged(v); if (v === 'ht' || v === 'tgt' || v === 'pot' || v === 'wt' || v === 'wingIn' || S.ed.tab === 'rate' || S.ed.tab === 'build') UI.render(); };
+ACT.edArch = k => { const d = S.ed.d, B = ARCH_BODY[k]; d.arch = k; d.pos = ARCHS[k].pos; d.ht = B.ht[2]; d.wt = B.wt; d.wingIn = d.ht + 3; edChanged('arch'); UI.render(); };
 INP.edTxt = el => { edPut(S.ed.d, el.dataset.v, el.value.slice(0, 28)); ED3.refresh('uni'); };
 INP.edColI = el => { edPut(S.ed.d, el.dataset.v, el.value); ED3.refresh('look'); if (el.dataset.v.startsWith('look.gear.shoes') || el.dataset.v.startsWith('look.gear.so')) ED3.refresh('uni'); };
 INP.edZoom = el => { ED3.dist = +el.value; };
@@ -11384,15 +11536,18 @@ ACT.roReset = v => { const R = S.ro; const lg = playNowLeague(R.lid); const p = 
 // My Career: customize your player's look and clothing at any time
 ACT.myLook = () => {
   const p = PL(F.legacyPid); if (!p) return; const d = JSON.parse(JSON.stringify(p)); d.look = Object.assign({}, lookFor(p, false), p.look || {}); if (!d.look.kitHair) d.look.kitHair = KIT_HAIR[d.look.style] || 'Short'; d.look.gear = d.look.gear || {};
-  const T = TM(p.tid); openEditor({ d, mode: 'look', tab: 'face', back: 'fr', uni: { body: T.c1, trim: T.c2, num: '#ffffff', team: '' }, onSave: d => { PL(p.id).look = d.look; FR.save(); S.frMsg = 'Look saved.'; return null; } });
+  // Be the Star: height, weight and wingspan can change here within the archetype's range; caps move and upgrades refund (FR.rebody)
+  const B = ARCH_BODY[p.arch] || ARCH_BODY[POS_ARCH[p.pos]] || ARCH_BODY.creator, rb = [Math.min(B.ht[0], p.ht), Math.max(B.ht[1], p.ht)];
+  const T = TM(p.tid); openEditor({ d, mode: 'look', tab: 'face', back: 'fr', rebody: rb, uni: { body: T.c1, trim: T.c2, num: '#ffffff', team: '' }, onSave: d => { const q = PL(p.id); q.look = d.look; const nb = { ht: d.ht, wt: d.wt, wingIn: d.wingIn }, ch = nb.ht !== q.ht || nb.wt !== q.wt || nb.wingIn !== q.wingIn; const xp0 = q.xp; if (ch) FR.rebody(q, nb); FR.save(); S.frMsg = ch ? `Body updated. Caps recalculated${q.xp !== xp0 ? `; XP ${q.xp > xp0 ? '+' : ''}${q.xp - xp0} from refunded or restored upgrades` : ''}.` : 'Look saved.'; return null; } });
 };
 // My Career: create your player in the new-career wizard
 ACT.nfCreateP = v => {
   const N = S.nf; const L = LEAGUES[N.lid]; const lib = v != null && v !== '' ? edLib()[+v] : null;
   const base = L.college ? 74 : 64; const d = lib ? newCreated(JSON.parse(JSON.stringify(lib))) : newCreated({ age: L.college ? 18 : 20, pot: 82 }); N.base = base;
-  if (!lib) { d.tgt = clamp(Math.round(base - (d.pot - 80) * 0.45), 40, 80); d.a = archRatings(d, d.tgt); d.ovr = calcOvr(d); }
   d.age = L.college ? 18 : 20;
-  const T = N.prep.lg.teams[N.tid]; openEditor({ d, mode: 'career', tab: 'id', back: 'newfr', base, uni: { body: T.c1, trim: T.c2, num: '#ffffff', team: '' }, onSave: d => { N.custom = JSON.parse(JSON.stringify(d)); N.pid = -1; return null; } });
+  const AB = ARCH_BODY[d.arch] || ARCH_BODY.creator; if (!lib) { d.ht = AB.ht[2]; d.wt = AB.wt; d.wingIn = d.ht + 3; }
+  d.ht = clamp(d.ht, AB.ht[0], AB.ht[1]); d.wingIn = clamp(d.wingIn, d.ht - 2, d.ht + 8); d.a = careerStart(d); d.ovr = calcOvr(d); d.pot = capPotential(d);   // new rookie: ~60 overall, room to grow to the body's caps
+  const T = N.prep.lg.teams[N.tid]; openEditor({ d, mode: 'career', tab: 'build', back: 'newfr', base, uni: { body: T.c1, trim: T.c2, num: '#ffffff', team: '' }, onSave: d => { N.custom = JSON.parse(JSON.stringify(d)); N.pid = -1; return null; } });
 };
 'use strict';
 /* ===== vsim.js — View Sim: watch your game play out at speed, then finish it or hop in ===== */
