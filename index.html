@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Archivo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Archivo:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap">
 <style>
 /* Layout: full-bleed arena canvas, menus float over a live CPU game; one deliberate dark theme. */
 :root {
@@ -301,14 +301,18 @@ select { background: var(--panel2); border: 1px solid var(--line); border-radius
 .sb-s.low { color: #fff; background: var(--bad); }
 #ticker { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); display: grid; gap: 4px; max-width: min(460px, 70vw); }
 #ticker div { background: rgba(10,12,16,0.75); padding: 6px 10px; border-radius: 6px; font-size: 13.5px; width: fit-content; }
-#pcard { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: rgba(10,12,16,0.88); border-radius: 8px; padding: 10px 12px; width: 250px; border: 1px solid rgba(255,255,255,0.06); }
-.pc-n { font-weight: 600; }
-.pc-n b { color: var(--accent); }
-.pc-n span { color: var(--muted); font-weight: 400; font-size: 12px; }
-.pc-line { font-size: 12px; color: var(--muted); margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
-.pc-e { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
-.pc-e i { display: block; height: 100%; }
-#prac { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); background: rgba(10,12,16,0.85); border-radius: 8px; padding: 10px 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+#pcard { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); width: 330px; background: rgba(14,15,18,0.9); border: 1.5px solid rgba(255,255,255,0.85); color: #fff; font-family: 'Oswald', 'Archivo Narrow', 'Arial Narrow', Archivo, sans-serif; pointer-events: none; z-index: 6; border-radius: 0; padding: 0; }
+#pcard .st-top { display: flex; align-items: center; justify-content: space-between; padding: 5px 10px 4px 12px; border-bottom: 1.5px solid rgba(255,255,255,0.85); }
+#pcard .st-name { font: 700 19px/1 'Oswald', 'Archivo Narrow', 'Arial Narrow', Archivo, sans-serif; letter-spacing: .02em; }
+#pcard .st-n { display: flex; gap: 12px; } #pcard .st-n span { display: grid; justify-items: center; font: 700 15px/1 'Oswald', 'Arial Narrow', Archivo, sans-serif; font-variant-numeric: tabular-nums; min-width: 24px; }
+#pcard .st-n em { font-style: normal; font-size: 10px; letter-spacing: .04em; opacity: .9; margin-bottom: 1px; }
+#pcard .st-bot { display: flex; align-items: stretch; }
+#pcard .st-g { flex: 1; display: grid; grid-template-columns: auto 30px auto 30px; column-gap: 10px; row-gap: 3px; padding: 6px 4px 6px 14px; align-items: baseline; font: 600 13px/1.1 'Oswald', 'Arial Narrow', Archivo, sans-serif; letter-spacing: .03em; }
+#pcard .st-g b { font-size: 16px; font-weight: 700; }
+#pcard .st-mark { position: relative; width: 62px; clip-path: polygon(38% 0, 100% 0, 100% 100%, 0 100%); background: linear-gradient(135deg, var(--tc), color-mix(in srgb, var(--tc) 70%, #000)); border-left: 1.5px solid rgba(255,255,255,0.85); display: grid; place-items: center; }
+#pcard .st-mark b { font: italic 800 13px/1 Archivo, sans-serif; color: var(--tc2); padding-left: 16px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+@media (max-width: 640px) { #pcard { width: 260px; } #pcard .st-name { font-size: 16px; } #pcard .st-g { font-size: 11px; grid-template-columns: auto 24px auto 24px; } }
+#prac { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(96px + env(safe-area-inset-top, 0px)); background: rgba(10,12,16,0.85); border-radius: 8px; padding: 10px 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 #banner { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); text-align: center; background: rgba(10,12,16,0.86); border-radius: 12px; padding: 18px 30px; min-width: 300px; max-width: calc(100vw - 32px); border-top: 3px solid var(--accent); }
 #banner.mini { top: auto; bottom: 90px; padding: 8px 16px; min-width: 0; border-top: 0; }
 .bn-big { font: 900 48px/1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
@@ -4892,10 +4896,10 @@ const GFX_PRESETS = [
   { id: 'ultra', name: 'Ultra Quality', q: 'high', res: 1, soft: true, sm: 4096, dpr: 2.5 }
 ];
 const SETTINGS_DEFAULT = {
-  difficulty: 2, qLen: 5, zoom: 1, cam: 'end', gfx: 'auto', passAssist: 35, passCone: 50, autoLead: true, passType: 'auto', oopAssist: true, dribPkg: 'auto', model: 'kit', meterStyle: 'arc', meterSize: 1, meterPos: 'side', meterWin: 1, arrowSize: 1, jumpShot: 'auto', noMeterBonus: 1.15, callKey: 'KeyX', fps: 0, vols: { crowd: 1, clap: 1, ball: 1, play: 1, ann: 1, ui: 1 }, arrowOp: 0.9, arrowOn: true, volume: 0.7, voice: false, meter: true, autoSubs: true, crowd: true,
+  difficulty: 2, qLen: 5, zoom: 1, cam: 'end', gfx: 'auto', passAssist: 35, passCone: 50, autoLead: true, passType: 'auto', oopAssist: true, dribPkg: 'auto', model: 'kit', meterStyle: 'curve', meterSize: 1, meterPos: 'above', greenSnd: 'chime', meterWin: 1, arrowSize: 1, jumpShot: 'auto', noMeterBonus: 1.15, callKey: 'KeyX', fps: 0, vols: { crowd: 1, clap: 1, ball: 1, play: 1, ann: 1, ui: 1 }, arrowOp: 0.9, arrowOn: true, volume: 0.7, voice: false, meter: true, autoSubs: true, crowd: true,
   sl: { userShot: 50, cpuShot: 50, steal: 50, foul: 50, fatigue: 50, injury: 50, speed: 50 }
 };
-let SETTINGS = (() => { const s = Store.get('fc27.settings', {}); const o = Object.assign({}, SETTINGS_DEFAULT, s); o.sl = Object.assign({}, SETTINGS_DEFAULT.sl, s.sl || {}); if (!o.v2) { o.gfx = 'auto'; o.v2 = true; } o.model = 'kit'; if (!o.v3) { o.fps = 0; o.v3 = true; } return o; })();
+let SETTINGS = (() => { const s = Store.get('fc27.settings', {}); const o = Object.assign({}, SETTINGS_DEFAULT, s); if (!o.v31) { o.meterStyle = 'curve'; o.meterPos = 'above'; o.v31 = true; }   /* V31: the new curved meter becomes everyone's meter once (it can still be changed) */ o.sl = Object.assign({}, SETTINGS_DEFAULT.sl, s.sl || {}); if (!o.v2) { o.gfx = 'auto'; o.v2 = true; } o.model = 'kit'; if (!o.v3) { o.fps = 0; o.v3 = true; } return o; })();
 function saveSettings() { Store.set('fc27.settings', SETTINGS); }
 const slm = k => 0.5 + SETTINGS.sl[k] / 100; // slider -> multiplier 0.5..1.5
 const DIFFS = ['Rookie', 'Semi-Pro', 'Pro', 'All-Star', 'Superstar', 'Hall of Fame'];
@@ -5516,7 +5520,8 @@ FR.applyResult = function (h, a, res, kind) {
         if (isUser(p.tid) || p.ovr >= 78) newsAdd(`${pname(p)} (${T.abbr}) injured, out ${days} day${days > 1 ? 's' : ''}.`);
       }
       if (F.mode === 'legacy' && p.id === F.legacyPid && line.min > 0) {
-        const L2 = sc(line); const xp = Math.round(L2.pts + L2.reb * 1.2 + L2.ast * 1.5 + (L2.stl + L2.blk) * 2 + (won ? 8 : 3) + 5);
+        // XP: a simmed game pays a small amount (~8-14); a game you play yourself pays about 3x that, plus its goals
+        const L2 = sc(line), base = L2.pts * 0.3 + L2.reb * 0.35 + L2.ast * 0.45 + (L2.stl + L2.blk) * 0.6 + (won ? 3 : 1) + 2, xp = Math.round(base * (F.playedNow ? 2.6 : 1));
         p.xp = (p.xp || 0) + xp; careerGame(p, L2, won, rank);
       }
     });
@@ -5579,7 +5584,7 @@ function weeklyTick() {
   if (F.phase === 'regular' && F.day < F.deadline && RNG() < (FR.opt().simMode === 'smarter' ? 0.45 : 0.3) && !LG().college) aiTrade();
   if (F.offers) F.offers = F.offers.filter(o => o.until >= F.day && o.give.every(id => PL(id) && PL(id).tid === F.userTid) && o.get.every(id => PL(id) && PL(id).tid === o.tid));
   if (RNG() < 0.35) FR.cpuOffer();
-  if (F.mode === 'legacy' && F.treq && (F.treq.st === 'review' || F.treq.st === 'delayed') && F.day >= F.treq.due) FR.resolveTreq();
+  FR.treqTick();
   const u = TM(F.userTid);
   u.roster.map(PL).forEach(p => { if (p.morale < 22 && !p.req && p.id !== F.legacyPid) { p.req = true; newsAdd(`${pname(p)} is unhappy with his role and has requested a trade.`.replace(' his ', LG().female ? ' her ' : ' his ')); } });
 }
@@ -5876,8 +5881,21 @@ FR.tradeDests = function (p) {
   });
   return out.sort((a, b) => b.fit - a.fit).slice(0, 3);
 };
+// the trade window: regular season up to the deadline, and the re-signing / free-agency stretch of the offseason
+FR.treqOpen = () => LG().college ? F.phase === 'fa' : ((F.phase === 'regular' && F.day <= F.deadline) || F.phase === 'resign' || F.phase === 'fa');
+// keeps a request moving: waiting requests resolve when the window opens, cooldowns end with the season, stale approvals re-check
+FR.treqTick = function () {
+  const T = F.treq; if (F.mode !== 'legacy' || !T) return;
+  if (T.yr != null && T.yr !== F.year) { T.until = 0; T.tries = Math.max(0, (T.tries || 0) - 1); }   // a new season wipes cooldowns
+  T.yr = F.year;
+  if (T.st === 'delayed' && FR.treqOpen()) { T.due = F.day; FR.resolveTreq(true); }
+  else if (T.st === 'review' && (F.day >= T.due || T.ph !== F.phase)) FR.resolveTreq();
+  else if (T.st === 'approved' && !FR.treqOpen()) Object.assign(T, { st: 'delayed', reason: LG().college ? 'The transfer portal is closed until after the season. Your request stays on file.' : 'The trade window closed before a deal was done. Management will pick it back up in the offseason.', dests: null });
+};
+FR.treqChance = () => { const f = FR.treqFactors(); return Math.round(clamp(FR.treqScore(f) + 0.11, 0.05, 0.95) * 100); };
 FR.requestTrade = function () {
-  const L = LG(); if (F.mode !== 'legacy') return null; const f = FR.treqFactors(); const T = F.treq || (F.treq = { tries: 0 });
+  const L = LG(); if (F.mode !== 'legacy') return null; FR.treqTick(); const f = FR.treqFactors(); const T = F.treq || (F.treq = { tries: 0 }); T.yr = F.year;
+  if (T.st === 'review' || T.st === 'delayed' || T.st === 'approved') return T;
   if (T.until && F.day < T.until && F.phase === T.ph) return { st: 'cooldown', msg: `The front office asked you to give it ${T.until - F.day} more day${T.until - F.day > 1 ? 's' : ''} before asking again.` };
   T.tries = (T.tries || 0) + 1; T.ph = F.phase; T.day = F.day;
   if (L.college) {
@@ -5888,7 +5906,7 @@ FR.requestTrade = function () {
   if (!open) { Object.assign(T, { st: 'delayed', reason: F.phase === 'regular' ? 'The trade deadline has passed. Management will revisit it in the offseason.' : 'No trades can be made during the ' + phaseLabelF(F.phase) + '. Management will revisit it after the draft.', due: 9999 }); return T; }
   const r = RNG(), sc = FR.treqScore(f);
   if (r < sc) return FR.resolveTreq(true);
-  if (r < sc + 0.22) { Object.assign(T, { st: 'review', reason: 'Management is reviewing your request and gauging interest around the league.', due: F.day + rndi(5, 9) }); return T; }
+  if (r < sc + 0.22) { Object.assign(T, { st: 'review', ph: F.phase, reason: 'Management is reviewing your request and gauging interest around the league.', due: F.day + rndi(5, 9) }); return T; }
   return deny(T, f);
 };
 function phaseLabelF(ph) { return { playin: 'play-in', playoffs: 'playoffs', draft: 'draft' }[ph] || ph; }
@@ -5902,22 +5920,27 @@ FR.resolveTreq = function (force) {
   if (!force && T.st === 'delayed') { const open = (F.phase === 'regular' && F.day <= F.deadline) || F.phase === 'resign' || F.phase === 'fa'; if (!open) return T; }
   if (!force && RNG() > FR.treqScore(f) + 0.15) return deny(T, f);
   const dests = L.college ? F.teams.filter(t => t.id !== f.t.id).sort((a, b) => (b.prestige || 0) - (a.prestige || 0) + (RNG() - 0.5) * 20).slice(0, 3).map(t => ({ tid: t.id, pk: [] })) : FR.tradeDests(f.p);
-  if (!dests.length) return deny(T, Object.assign({}, f, { rank: 9, yrs: 0, pct: 0.5 }));
+  if (!dests.length) { if (!force) return deny(T, Object.assign({}, f, { rank: 9, yrs: 0, pct: 0.5 })); Object.assign(T, { st: 'review', ph: F.phase, reason: 'Management wants to move you but has no workable deal yet. They will keep calling teams.', due: F.day + rndi(4, 7) }); T.miss = (T.miss || 0) + 1; if (T.miss >= 3) { T.miss = 0; return deny(T, Object.assign({}, f, { rank: 9, yrs: 0, pct: 0.5 })); } return T; }
+  T.miss = 0;
   Object.assign(T, { st: 'approved', reason: L.college ? 'You entered the transfer portal. These programs want you.' : 'Request approved. Management found these deals.', dests });
   newsAdd(`${pname(f.p)} ${L.college ? 'enters the transfer portal' : 'has been granted permission to seek a trade'}.`); return T;
 };
 FR.treqRespond = function (k) {
   const T = F.treq; const R = F.rel; if (!T) return;
+  if (k === 'withdraw') { F.treq = { tries: T.tries, yr: F.year, st: null }; return 'Request withdrawn.'; }
   if (k === 'accept') { R.mgmt = clamp(R.mgmt + 4, 0, 100); R.coach = clamp(R.coach + 2, 0, 100); PL(F.legacyPid).morale = clamp(PL(F.legacyPid).morale - 3, 0, 100); F.treq = { tries: T.tries, until: T.until, ph: T.ph, st: null }; return 'You accepted the decision. The front office appreciates it.'; }
   if (k === 'push') { R.mgmt = clamp(R.mgmt - 10, 0, 100); R.coach = clamp(R.coach - 5, 0, 100); TM(PL(F.legacyPid).tid).chem = clamp(TM(PL(F.legacyPid).tid).chem - 3, 20, 99); T.tries += 1; if (RNG() < 0.45) { Object.assign(T, { st: 'review', reason: 'You pushed. Management agreed to look at it again.', due: F.day + rndi(4, 8) }); return 'Management will take another look.'; } T.until = F.day + 21; return 'Management held firm. Ask again in three weeks.'; }
   if (k === 'public') { R.mgmt = clamp(R.mgmt - 16, 0, 100); R.team = clamp(R.team - 12, 0, 100); TM(PL(F.legacyPid).tid).chem = clamp(TM(PL(F.legacyPid).tid).chem - 8, 20, 99); T.tries += 2; newsAdd(`${pname(PL(F.legacyPid))} publicly asks for a trade.`); if (RNG() < 0.6) { FR.resolveTreq(true); return F.treq.st === 'approved' ? 'Going public worked: management is shopping you.' : 'Going public did not change their mind.'; } T.until = F.day + 21; return 'The front office is not budging, and the locker room noticed.'; }
 };
 FR.treqAccept = function (i) {
-  const T = F.treq; if (!T || T.st !== 'approved') return; const d = T.dests[i]; if (!d) return; const p = PL(F.legacyPid); const A = TM(p.tid), B = TM(d.tid);
+  const T = F.treq; if (!T || T.st !== 'approved') return 'That offer is no longer on the table.'; const d = T.dests[i]; if (!d) return 'That offer is no longer on the table.'; const p = PL(F.legacyPid); const A = TM(p.tid), B = TM(d.tid);
+  // the deal must still work: the players coming back must still be on that team (rosters change between days)
+  if (!LG().college && d.pk.some(id => !PL(id) || PL(id).tid !== B.id)) { const fresh = FR.tradeDests(p); T.dests = fresh; if (!fresh.length) { Object.assign(T, { st: 'review', ph: F.phase, reason: 'That deal fell through when rosters changed. Management is looking for another.', due: F.day + 3 }); return 'That deal fell through. Management is looking for another.'; } return 'Rosters changed, so the offers were updated. Check them again.'; }
   const mv = (id, X, Y) => { X.roster = X.roster.filter(x => x !== id); X.lineup = X.lineup.filter(x => x !== id); Y.roster.push(id); Y.lineup.push(id); const q = PL(id); q.tid = Y.id; q.morale = 60; };
   mv(p.id, A, B); d.pk.forEach(id => mv(id, B, A)); autoLineup(A, F.players); autoLineup(B, F.players);
   F.userTid = B.id; F.rel = { coach: 55, team: 58, mgmt: 60 }; p.morale = 75; F.treq = { tries: 0 }; F.recent = [];
   newsAdd(LG().college ? `${pname(p)} transfers to ${B.city}.` : `Trade: ${pname(p)} goes to ${B.city} ${B.name}${d.pk.length ? ' for ' + d.pk.map(id => pshort(PL(id))).join(', ') : ''}.`);
+  return null;
 };
 
 // ---------- staff ----------
@@ -6020,7 +6043,7 @@ FR.startNextSeason = function () {
 };
 
 // ---------- legacy ----------
-FR.upgradeCost = v => Math.round(20 + Math.max(0, v - 55) * 3.2);
+FR.upgradeCost = v => Math.round(40 + Math.max(0, v - 55) * 4.5 + Math.max(0, v - 80) * 9 + Math.max(0, v - 90) * 15);
 FR.upgrade = function (k) { const p = PL(F.legacyPid); if (!p || p.a[k] >= 99) return; const c = FR.upgradeCost(p.a[k]); if (p.xp < c) return; p.xp -= c; p.a[k]++; p.ovr = calcOvr(p); p.peak = Math.max(p.peak || 0, p.ovr); p.pot = Math.max(p.pot, p.ovr); refreshBadges(p); };
 FR.hofMeter = function (p) { const L = LG(); const c = careerTot(p); const cnt = s => p.awards.filter(a => a.indexOf(s) > 0).length; return c.pts / (L.female ? 350 : 1000) + c.reb / (L.female ? 700 : 2000) + c.ast / (L.female ? 500 : 1500) + cnt(' MVP') * 6 - cnt('Finals MVP') * 3 + cnt('Champion') * 2.5 + cnt('Defensive') * 2; };
 
@@ -6315,9 +6338,19 @@ const Snd = {
       case 'letsgo': if (cd('lgchant', 16)) this.rhythmClap(0.5 + this.intensity * 0.4); break;
     }
   },
+  // three simple, original green sounds made here (no recordings): a rising two-note chime, a bright bell ding, and a soft pop with a sparkle
+  greenSynth(k) {
+    if (!this.ok()) return false; const C = this.ctx, t0 = C.currentTime + 0.01, out = C.createGain(); out.gain.value = 0.5; out.connect(this.sfx);
+    const tone = (f, t, d, type, v) => { const o = C.createOscillator(), g = C.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.6, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.02); return o; };
+    if (k === 'chime') { tone(880, t0, 0.35, 'sine', 0.55); tone(1318.5, t0 + 0.09, 0.55, 'sine', 0.5); tone(2637, t0 + 0.09, 0.3, 'sine', 0.12); }
+    else if (k === 'ding') { tone(1568, t0, 0.9, 'sine', 0.6); tone(3136, t0, 0.35, 'sine', 0.18); tone(4704, t0, 0.15, 'triangle', 0.06); }
+    else { const o = tone(240, t0, 0.12, 'sine', 0.8); o.frequency.exponentialRampToValueAtTime(620, t0 + 0.08); tone(2093, t0 + 0.07, 0.25, 'triangle', 0.18); tone(2794, t0 + 0.13, 0.22, 'triangle', 0.12); }
+    return true;
+  },
   // the green-release clip you supplied, once per green
   green() {
-    if (!this.ok() || !this.buf.green) return false; const C = this.ctx, src = C.createBufferSource(); src.buffer = this.buf.green;
+    const k = SETTINGS.greenSnd || 'chime'; if (k === 'off') return true; if (k !== 'classic') return this.greenSynth(k);
+    if (!this.ok() || !this.buf.green) return this.greenSynth('chime'); const C = this.ctx, src = C.createBufferSource(); src.buffer = this.buf.green;
     const g = C.createGain(); g.gain.value = 1.0; src.connect(g); g.connect(this.sfx); if (this.greenSrc) { try { this.greenSrc.stop(); } catch (e) { } } this.greenSrc = src; src.start(); return true;
   }
 };
@@ -6755,7 +6788,7 @@ class Game {
     }
     if (this.clocked()) {
       const fat = 0.0032 * slm('fatigue');
-      this.teams.forEach(T => T.all.forEach(p => { if (p.on) { p.s.min += dt * this.rate; p.energy = Math.max(p === this.lockP ? 0.5 : 0.05, p.energy - dt * fat * (1.55 - p.d.a.stm / 100) * (p.sprint ? 2.4 : 1) * (p === this.lockP ? 0.6 : 1)); } else p.energy = Math.min(1, p.energy + dt * 0.012); }));
+      this.teams.forEach(T => T.all.forEach(p => { if (p.on) { p.s.min += dt * this.rate; p.energy = Math.max(p === this.lockP ? 0.5 : 0.05, p.energy - dt * fat * 1.2 * (1.55 - p.d.a.stm / 100) * (p.sprint ? 2.4 : 1) * (p === this.lockP ? 0.6 : 1)); } else p.energy = Math.min(1, p.energy + dt * 0.012); }));
     }
     if (this.mode === 'blacktop' && this.bt.shotClock && (b.st === 'held' || b.st === 'pass')) { this.sc -= dt; if (this.sc <= 0) { this.sc = 0; this.turnover(b.h || (b.pass && b.pass.from), 'Shot clock violation.'); return; } }
     if (this.mustClear >= 0 && b.h && b.h.ti === this.mustClear && this.dB(b.h) > 23.9) { this.mustClear = -1; if (b.h.human) this.pop(b.h, 'Cleared', '#9fe2bf'); }
@@ -6778,6 +6811,12 @@ class Game {
       const s = c.s; if (!s) continue; const T = this.teams[c.ti]; if (!T.on.length) continue;
       // off-ball control (not in My Career, where you're locked to your player): Tab on offense moves you to a teammate;
       // the CPU runs the ball handler until the ball moves (a pass, a shot, a turnover) - then you're back on the ball
+      // team shootaround (MyNBA / Be the Star): Tab hands the ball to the next player on the roster, standing where you were
+      if (this.mode === 'shootaround' && this.o.saTeam && s.sw && c.ti === 0) {
+        s.sw = false; const cur = T.on[0], pool = T.all.filter(p => !(p.d && p.d.inj > 0) || p === cur), nx = pool[(pool.indexOf(cur) + 1) % pool.length];
+        if (nx && nx !== cur) { Object.assign(nx, { x: cur.x, y: cur.y, vx: 0, vy: 0, z: 0, vz: 0, face: cur.face, st: 'idle', move: null, moveQ: null, on: true, slot: 0, human: cur.human, attack: 0 }); cur.on = false; cur.human = false; T.on = [nx]; c.lp = nx; if (b.h === cur) { b.h = nx; b.st = 'held'; } this.prac.who = nx; this.pop(nx, (nx.d.ln || nx.d.fn || '').toUpperCase(), '#e9edf2'); }
+        continue;
+      }
       if (c.offP && (!c.offP.on || c.offP.ti !== c.ti || !(b.h && b.h.ti === c.ti) || b.h !== c.offH)) c.offP = null;
       if (s.sw && !s.rmb && !(this.lockP && this.lockP.ti === c.ti) && b.h && b.h.ti === c.ti && this.phase === 'live') {   // (right-click with the ball is a crossover, not a switch)
         const mates = T.on.filter(p => p !== b.h).sort((x, y) => Math.hypot(x.x - b.x, x.y - b.y) - Math.hypot(y.x - b.x, y.y - b.y));
@@ -7484,8 +7523,8 @@ class Game {
     const f = p.face || 0, fw = { x: Math.cos(f), y: Math.sin(f) }, rt = { x: Math.sin(f), y: -Math.cos(f) }, hand = p.hand || 1;
     const chained = p.lastMvEnd != null && this.t - p.lastMvEnd < 0.3 * pk.chain && type !== 'launch';
     p.combo = chained ? Math.min(3, (p.combo || 0) + 1) : 0;
-    const base = { cross: 0.34, btwn: 0.38, behind: 0.44, inout: 0.36, hesi: 0.5, spin: 0.56, sizeup: 0.62, sb: 0.72, side: 0.48, retreat: 0.66, launch: 0.34 }[type];
-    const dur = base * PACE.moveDur * (type === 'spin' ? PACE.spin : 1) * pk.dur * (1.18 - p.d.a.hdl / 330) * (p.energy < 0.5 ? 1.1 : 1) * Math.pow(1 - 0.07 * pk.chain, p.combo);
+    const base = { cross: 0.34, btwn: 0.38, behind: 0.6, inout: 0.36, hesi: 0.5, spin: 0.56, sizeup: 0.62, sb: 0.72, side: 0.48, retreat: 0.66, launch: 0.34 }[type];
+    const dur = base * PACE.moveDur * (type === 'spin' ? PACE.spin : 1) * pk.dur * (1.72 - p.d.a.hdl * 0.0073) * (p.energy < 0.5 ? 1.1 : 1) * Math.pow(1 - 0.07 * pk.chain, p.combo);
     const swap = type === 'cross' || type === 'btwn' || type === 'behind' || type === 'spin';
     const to = swap ? -hand : hand;
     // direction for step moves / first step: stick if held, else relative to the basket
@@ -7526,10 +7565,17 @@ class Game {
     const v0x = m.v0x || 0, v0y = m.v0y || 0, s0 = Math.hypot(v0x, v0y), dv = Math.hypot(p.dvx, p.dvy), hasIn = dv > 1.5;
     const dir = (dx, dy) => { if (hasIn) return { x: p.dvx / dv, y: p.dvy / dv }; const l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
     let tx = p.dvx, ty = p.dvy, ka = 1, kb = 1, kt = 1, cap = 0;
-    if (m.type === 'cross' || m.type === 'behind' || m.type === 'btwn') {
+    const hk = clamp(0.6 + p.d.a.hdl / 250, 0.72, 1);   // ball handling also sets how hard the move pushes: low handles shift less weight, less separation
+    if (m.type === 'behind') {   // behind the back: settle, a big lateral step that wraps the ball around (real separation), then gather
+      const d0 = dir(m.sx * m.to, m.sy * m.to), side = { x: m.sx * m.to, y: m.sy * m.to }, lat = 10.5 * hk * hk * (0.8 + 0.2 * ag);
+      if (u < 0.22) { tx = v0x * 0.35; ty = v0y * 0.35; kb = 1.6 + 0.6 * ag; ka = 1.1; kt = 1.4; }
+      else if (u < 0.78) { const q = Math.sin((u - 0.22) / 0.56 * Math.PI); tx = side.x * lat * (0.55 + 0.45 * q) + v0x * 0.15; ty = side.y * lat * (0.55 + 0.45 * q) + v0y * 0.15; ka = 2.1 + 0.8 * ag; kb = 1.2; kt = 2.4; cap = 60; }
+      else { const sN = hasIn ? ms * (0.6 + 0.25 * ag) * hk : 0; tx = d0.x * sN * (hasIn ? 1 : 0); ty = d0.y * sN * (hasIn ? 1 : 0); kb = 2.2 + ag; ka = 1.4; kt = 2; }
+    }
+    else if (m.type === 'cross' || m.type === 'btwn') {
       const P = 0.42, fb = m.fb || 0;
-      if (u < P) { const q = ss(u / P); tx = v0x * (1 - 0.8 * q) + m.sx * m.to * 3.5 * q; ty = v0y * (1 - 0.8 * q) + m.sy * m.to * 3.5 * q; kb = 1.3 + 0.9 * ag; ka = 1.2; kt = 1.6; }   // plant, weight onto the new side
-      else { const d = dir(m.sx * m.to * 0.8 + m.fx * (fb || 0.35), m.sy * m.to * 0.8 + m.fy * (fb || 0.35)), sN = (hasIn ? Math.max(s0 * 0.85, ms * (0.72 + 0.25 * ag)) : Math.max(s0 * 0.7, ms * 0.5)) * (m.type === 'btwn' && fb < 0 && !hasIn ? 0.6 : 1);
+      if (u < P) { const q = ss(u / P); tx = v0x * (1 - 0.8 * q) + m.sx * m.to * 3.5 * hk * q; ty = v0y * (1 - 0.8 * q) + m.sy * m.to * 3.5 * hk * q; kb = 1.3 + 0.9 * ag; ka = 1.2; kt = 1.6; }   // plant, weight onto the new side
+      else { const d = dir(m.sx * m.to * 0.8 + m.fx * (fb || 0.35), m.sy * m.to * 0.8 + m.fy * (fb || 0.35)), sN = (hasIn ? Math.max(s0 * 0.85, ms * (0.72 + 0.25 * ag) * hk) : Math.max(s0 * 0.7, ms * 0.5 * hk)) * (m.type === 'btwn' && fb < 0 && !hasIn ? 0.6 : 1);
         tx = d.x * sN; ty = d.y * sN; ka = 1.5 + 0.9 * ag; kb = 1.3; kt = 2.2 + ag; }   // push off where the player steers
     }
     else if (m.type === 'inout') { const d0 = u < 0.5 ? -m.side : m.side; if (u < 0.6) { tx = v0x * 0.75 + m.sx * d0 * 7 * k; ty = v0y * 0.75 + m.sy * d0 * 7 * k; kb = 1.3; kt = 1.8; } else { const d = dir(v0x || m.fx, v0y || m.fy), sN = Math.max(s0, ms * 0.65); tx = d.x * sN; ty = d.y * sN; ka = 1.6 + 0.8 * ag; kt = 1.8; } }
@@ -8694,7 +8740,8 @@ const REN = {
     this.arenaG = g; this.models.forEach(m => { this.actors.remove(m.root); if (m.dispose) m.dispose(); }); this.models.clear(); this.actors.clear();
     if (!g) return;
     const home = g.teams[g.home], away = g.teams[1 - g.home]; const park = g.venue === 'park';
-    this.venue = g.venue; this.arenaGrp.visible = !park; this.parkGrp.visible = park; if (this.ground) this.ground.visible = !park;   // the arena floor plane z-fought with the park pad and grass this.hoops = park ? this.parkHoops : this.arenaHoops;
+    this.venue = g.venue; this.arenaGrp.visible = !park; this.parkGrp.visible = park; if (this.ground) this.ground.visible = !park; /* the arena floor plane z-fought with the park pad and grass */ this.hoops = park ? this.parkHoops : this.arenaHoops;
+    if (this.parkFans) [this.parkFans.body, this.parkFans.legs, this.parkFans.head].forEach(m => { m.visible = !(g.o && g.o.saTeam); });   // a team practice has no spectators
     this.scene.background = lc(park ? '#0a1022' : '#06080b'); this.scene.fog.color = lc(park ? '#0a1022' : '#06080b');
     if (this.envArena) this.scene.environment = park ? this.envPark : this.envArena;
     this.hemi.intensity = park ? 0.32 : 0.55; this.sun.intensity = park ? 1.25 : 1.05; this.sun.color.set(park ? '#fff0d8' : '#fff3e2'); this.points.forEach(p => p.intensity = park ? 0.5 : 0.35);
@@ -8860,6 +8907,17 @@ const REN = {
       c.lineWidth = 9 * K; c.strokeStyle = BG; c.beginPath(); c.arc(ox - R, ay, R, ang(0), ang(1), true); c.stroke();
       c.lineWidth = 6 * K; c.strokeStyle = WIN; c.beginPath(); c.arc(ox - R, ay, R, ang(tg - w), ang(tg + w), true); c.stroke();
       c.lineWidth = 5 * K; c.strokeStyle = FILL; c.beginPath(); c.arc(ox - R, ay, R, ang(0), ang(v), true); c.stroke(); c.restore(); return { lx: ox + 6, ly: ay + R * 0.42, R }; }
+    // curved meter (default): black bar with a white rim, two yellow zones around a thin black "perfect" line, and a glowing cursor
+    if (st === 'curve') {
+      const Wl = S0 * 4.6, Hh = 13 * K, x0 = ax - Wl / 2, bend = Wl * 0.05, y0 = ay, px = u => x0 + u * Wl, py = u => y0 - Math.sin(u * Math.PI) * bend;
+      const band = (u0, u1, h, col) => { c.fillStyle = col; c.beginPath(); const n = 18; for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; c.lineTo(px(u), py(u) - h / 2); } for (let i = n; i >= 0; i--) { const u = u0 + (u1 - u0) * i / n; c.lineTo(px(u), py(u) + h / 2); } c.closePath(); c.fill(); };
+      band(-0.012, 1.012, Hh + 5 * K, 'rgba(255,255,255,0.95)'); band(0, 1, Hh, '#121212');
+      const pz = Math.max(0.006, w * 0.16), zl = clamp(tg - w, 0, 1), zr = clamp(tg + w, 0, 1);
+      band(zl, tg - pz, Hh - 2, '#ffcb05'); band(tg + pz, zr, Hh - 2, '#ffcb05');   // safer zones; the black gap between them is the perfect release
+      const cu = clamp(v, 0, 1), cx = px(cu), cy = py(cu), gl = c.createRadialGradient(cx, cy, 0, cx, cy, Hh * 1.6);
+      gl.addColorStop(0, good ? 'rgba(170,255,190,0.95)' : 'rgba(255,214,120,0.95)'); gl.addColorStop(1, 'rgba(255,140,0,0)');
+      c.fillStyle = gl; c.beginPath(); c.ellipse(cx, cy, 4 * K, Hh * 1.6, 0, 0, TAU); c.fill(); c.fillStyle = '#fffbe8'; c.fillRect(cx - 1.2 * K, cy - Hh * 1.15, 2.4 * K, Hh * 2.3);
+      c.restore(); return { lx: x0 + Wl + 10, ly: y0 - Hh, R: S0 }; }
     if (st === 'vbar' || st === 'ladder') { const H = S0 * 1.7, Wd = 10 * K, x = ax - Wd / 2, y = ay - H / 2;
       c.fillStyle = BG; c.fillRect(x - 3, y - 3, Wd + 6, H + 6);
       if (st === 'ladder') { const n = 14; for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 0.82) / n, inW = u1 > tg - w && u0 < tg + w; c.fillStyle = u1 <= v ? FILL : inW ? WIN : 'rgba(255,255,255,0.12)'; c.fillRect(x, y + H - u1 * H, Wd, (u1 - u0) * H); } }
@@ -8886,10 +8944,19 @@ const REN = {
       const col = i === 0 ? '#f0a23b' : '#6fd0e6';
       const ft = this.proj(p.x, p.y, 0);
       c.font = '700 13px Archivo, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
-      const label = p.d.ln.toUpperCase(); c.font = '800 12px Archivo, sans-serif'; const tw = Math.max(64, c.measureText(label).width + 22);
-      const bx0 = ft.x - tw / 2, by0 = ft.y + 14; c.fillStyle = 'rgba(8,10,14,0.78)'; c.beginPath(); if (c.roundRect) c.roundRect(bx0, by0, tw, 24, 6); else c.rect(bx0, by0, tw, 24); c.fill();
-      c.fillStyle = col; c.fillRect(bx0, by0, 3, 24); c.fillStyle = '#eef1f5'; c.fillText(label, ft.x + 2, by0 + 4);
-      const e = clamp(p.energy, 0, 1); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(bx0 + 8, by0 + 18, tw - 14, 3); c.fillStyle = e < 0.45 ? '#ef6b5b' : e < 0.7 ? '#f2c35a' : '#5fd38d'; c.fillRect(bx0 + 8, by0 + 18, (tw - 14) * e, 3);
+      // stamina bar + name under the player: yellow = energy now, dark = what rest brings back, grey past the white tick = tired legs
+      // (the tick drops as minutes pile up); below it a star badge, the player's name, and a small hex badge
+      const name = pname(p.d), e = clamp(p.energy, 0, 1), cap = clamp(1 - (p.s && p.s.min ? p.s.min / 60 : 0) / 120, 0.7, 1);
+      const bw = 150, bh = 8, bx0 = ft.x - bw / 2, by0 = ft.y + 16;
+      c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(bx0 - 2, by0 - 2, bw + 4, bh + 4);
+      c.fillStyle = '#6b6a55'; c.fillRect(bx0, by0, bw, bh); c.fillStyle = '#4a3c3c'; c.fillRect(bx0, by0, bw * cap, bh);
+      c.fillStyle = e < 0.3 ? '#ef6b5b' : '#f2d34a'; c.fillRect(bx0, by0, bw * Math.min(e, cap), bh); c.fillStyle = '#ffffff'; c.fillRect(bx0 + bw * cap - 1, by0 - 2, 2, bh + 4);
+      c.font = 'italic 800 19px Archivo, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top'; const nw = c.measureText(name).width, tot = 22 + 8 + nw + 8 + 14, sx = ft.x - tot / 2, ny = by0 + bh + 6;
+      c.fillStyle = '#c9a646'; c.beginPath(); c.arc(sx + 11, ny + 11, 11, 0, TAU); c.fill(); c.strokeStyle = '#8f7426'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = col === '#f0a23b' ? '#cfe3f7' : '#e9f6fb'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 3.6 : 8; c.lineTo(sx + 11 + Math.cos(a) * r, ny + 11 + Math.sin(a) * r); } c.closePath(); c.fill();
+      c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,14,24,0.85)'; c.strokeText(name, sx + 30, ny + 1); c.fillStyle = i === 0 ? '#b9d3ee' : '#b8eef7'; c.fillText(name, sx + 30, ny + 1);
+      const hx = sx + 30 + nw + 15, hy = ny + 11; c.fillStyle = '#1d2d52'; c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(hx + Math.cos(a) * 9, hy + Math.sin(a) * 9); } c.closePath(); c.fill(); c.strokeStyle = '#8fb0e0'; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = '#c8d8f2'; c.fillRect(hx - 3, hy - 4, 6, 8); c.textAlign = 'center';
       if (g.ball.h === p && g.phase === 'live' && i === 0) g.teams[p.ti].on.forEach(q => { if (q === p || !q._head) return; const h = q._head; c.fillStyle = 'rgba(10,12,16,0.8)'; c.beginPath(); c.arc(h.x, h.y - 16, 10, 0, TAU); c.fill(); c.strokeStyle = col; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#e9edf2'; c.textBaseline = 'middle'; c.font = '700 12px Archivo, sans-serif'; c.fillText(q.slot + 1, h.x, h.y - 16); });
       if ((p.st === 'shoot' && p.shotInfo && p.shotInfo.type !== 'dunk' || p.st === 'ftaim') && SETTINGS.meter && p._head) {
         const hq = p._head; const win = p.st === 'ftaim' ? g.greenWin(p, p.d.a.ft) : (p.shotQ ? p.shotQ.win : 0.05);
@@ -10153,7 +10220,14 @@ const HUD = {
     else { E.banner.hidden = true; E.banner.classList.remove('mini'); }
     if (bn) E.banner.classList.remove('mini');
     const ct = g.ctl[0]; const p = ct && ct.lp;
-    if (p) { E.pcard.hidden = false; E.pcard.innerHTML = `<div class="pc-n"><b>#${p.d.num}</b> ${esc(pname(p.d))} <span>${p.d.pos} · ${p.d.ovr}</span></div><div class="pc-line">${p.s.pts} PTS · ${p.s.reb} REB · ${p.s.ast} AST · ${p.s.fgm}/${p.s.fga} FG${p.s.pf ? ' · ' + p.s.pf + ' PF' : ''}</div><div class="pc-e"><i style="width:${Math.round(p.energy * 100)}%;background:${p.energy < 0.5 ? '#ef6b5b' : '#5fd38d'}"></i></div>`; }
+    // stat tracker (top right, broadcast style): name and PTS/REB/AST, then scouting grades from his ratings; only rebuilt when something changes
+    if (p) { E.pcard.hidden = false; const a = p.d.a, T = g.teams[p.ti] || {}, key = [p.d.id, p.s.pts, p.s.reb, p.s.ast, T.c1].join('|');
+      if (E.pcard.dataset.k !== key) { E.pcard.dataset.k = key;
+        const gr = v => v >= 90 ? 'A+' : v >= 85 ? 'A' : v >= 80 ? 'A-' : v >= 76 ? 'B+' : v >= 72 ? 'B' : v >= 68 ? 'B-' : v >= 64 ? 'C+' : v >= 60 ? 'C' : v >= 55 ? 'C-' : v >= 50 ? 'D+' : v >= 45 ? 'D' : 'F';
+        const nm = ((p.d.fn ? p.d.fn[0] + '. ' : '') + (p.d.ln || '')).toUpperCase();
+        E.pcard.style.setProperty('--tc', T.c1 || '#e8572a'); E.pcard.style.setProperty('--tc2', T.c2 || '#ffffff');
+        E.pcard.innerHTML = `<div class="st-top"><b class="st-name">${esc(nm)}</b><div class="st-n">${[['PTS', p.s.pts], ['REB', p.s.reb], ['AST', p.s.ast]].map(([l, v]) => `<span><em>${l}</em>${v}</span>`).join('')}</div></div>
+          <div class="st-bot"><div class="st-g"><span>INSIDE</span><b>${gr((a.cls + a.dnk) / 2)}</b><span>MID-RANGE</span><b>${gr(a.mid)}</b><span>3PT</span><b>${gr(a.thr)}</b><span>PLAYMAKING</span><b>${gr((a.pas + a.hdl) / 2)}</b></div><i class="st-mark" aria-hidden="true"><b>${esc(T.abbr || '')}</b></i></div>`; } }
     else E.pcard.hidden = true;
     { const T = E.touch || (E.touch = document.getElementById('touch')); if (T) { const show = Input.touchUI && Input.gameActive && !g.attract && !g.paused && !g.replay; if (T.hidden === show) T.hidden = !show;
       const c0 = g.ctl[0], pt = g.possTeam(), def = !!(c0 && pt >= 0 && pt !== c0.ti); if (def !== this.wasDef) { this.wasDef = def; document.body.classList.toggle('on-def', def); } } }
@@ -10412,6 +10486,7 @@ function nextGameCard() {
     const gr = (PL(F.legacyPid).grades || []).slice(0, 5);
     goals = `<div class="ng-goals"><b>Tonight's goals</b> <span class="dim">(pay bonus XP when you play the game)</span>${F.starGoals.list.map(g => `<span class="chip">${esc(g.t)} · +${g.xp} XP</span>`).join('')}${gr.length ? `<span class="dim">Recent grades: ${gr.join(' · ')}</span>` : ''}</div>`;
   }
+  btns.push(`<button class="btn ghost" data-a="frShoot" title="Practice court: shoot around with anyone on your roster">Shootaround</button>`);
   return `<section class="card ng-card"><h3>${F.phase === 'regular' ? 'Next game' : phaseLabel(F.phase)}</h3>${body}${goals}<div class="btnrow">${btns.join('')}</div></section>`;
 }
 function bracketHtml() {
@@ -10481,13 +10556,14 @@ TABS.stats = () => {
 function careerCards(p) {
   const L = LG(); const t = TM(p.tid); const R = F.rel || {}; const i = t.lineup.indexOf(p.id); const role = i < 0 ? 'Not on a roster' : i < 5 ? 'Starter' : i === 5 ? 'Sixth man' : i < 9 ? 'Rotation player' : 'End of the bench';
   const mpg = p.st && p.st.gp ? f1(p.st.min / p.st.gp) : 'about ' + (i < 0 ? 0 : i < 5 ? 30 : i === 5 ? 24 : i < 9 ? 16 : 5) + ' projected';   /* before his first game: what the role usually plays */ const m = (l, v) => `<div class="meter"><span>${l}</span><div><i style="width:${Math.round(v)}%"></i></div><b>${Math.round(v)}</b></div>`;
-  const T = F.treq || {}; const verb = L.college ? 'Request a transfer' : 'Request a trade';
+  FR.treqTick(); const T = F.treq || {}; const verb = L.college ? 'Request a transfer' : 'Request a trade';
+  const win = FR.treqOpen(), cool = T.until && F.day < T.until && F.phase === T.ph;
   let tr = '';
   if (T.st === 'approved') tr = `<p>${esc(T.reason)}</p>${T.dests.map((d, k) => { const D = TM(d.tid); return `<div class="kv"><span>${teamBadge(D)} ${esc(D.city)} ${esc(D.name)} <em class="dim">${D.w}-${D.l} · OVR ${teamOvr(D, F.players)}</em>${d.pk.length ? `<br><span class="dim">For ${d.pk.map(id => esc(pshort(PL(id)))).join(', ')}</span>` : ''}</span><button class="btn sm primary" data-a="trqGo" data-v="${k}">${L.college ? 'Transfer' : 'Accept trade'}</button></div>`; }).join('')}<div class="btnrow"><button class="btn ghost" data-a="trqResp" data-v="accept">Stay after all</button></div>`;
   else if (T.st === 'denied') tr = `<div class="msg no">Denied. ${esc(T.reason)}</div><div class="btnrow"><button class="btn" data-a="trqResp" data-v="accept">Accept the decision</button><button class="btn" data-a="trqResp" data-v="push">Push the front office</button><button class="btn ghost" data-a="trqResp" data-v="public">Go public</button></div><p class="hint">Accepting builds trust. Pushing costs front-office and coach trust but may reopen talks. Going public hurts team chemistry and teammate relationships but forces the issue more often.</p>`;
-  else if (T.st === 'review') tr = `<div class="msg">Under review. ${esc(T.reason)} Decision expected around day ${T.due + 1}.</div>`;
-  else if (T.st === 'delayed') tr = `<div class="msg">Delayed. ${esc(T.reason)}</div>`;
-  else tr = `<p>${L.college ? 'Leave for another program through the transfer portal (offseason only).' : 'Ask the front office to move you. They weigh how essential you are, the team\'s record, your contract, your role and your relationship with them.'}</p><button class="btn" data-a="trqAsk">${verb}</button>`;
+  else if (T.st === 'review') tr = `<div class="msg">Under review. ${esc(T.reason)} Decision expected in about ${Math.max(1, T.due - F.day)} day${T.due - F.day > 1 ? 's' : ''}.</div><div class="btnrow"><button class="btn ghost sm" data-a="trqResp" data-v="withdraw">Withdraw request</button></div>`;
+  else if (T.st === 'delayed') tr = `<div class="msg">On file. ${esc(T.reason)} It goes to management automatically when the ${L.college ? 'portal' : 'trade window'} opens.</div><div class="btnrow"><button class="btn ghost sm" data-a="trqResp" data-v="withdraw">Withdraw request</button></div>`;
+  else tr = `<p>${L.college ? 'Leave for another program through the transfer portal (offseason only).' : 'Ask the front office to move you. They weigh how essential you are, the team\'s record, your contract, your role and your relationship with them.'}</p>${cool ? `<p class="hint">You can ask again in ${T.until - F.day} day${T.until - F.day > 1 ? 's' : ''}.</p>` : `<div class="kv"><span>Chance they agree now</span><b>about ${FR.treqChance()}%</b></div>${win ? '' : `<p class="hint">The ${L.college ? 'portal' : 'trade window'} is closed right now (${F.phase === 'regular' ? 'past the deadline' : 'during the ' + F.phase}); a request goes on file until it opens.</p>`}`}<button class="btn" data-a="trqAsk"${cool ? ' disabled' : ''}>${verb}</button>`;
   return `<section class="card"><h3>Role & relationships</h3><div class="kv"><span>Role</span><b>${role} · ${mpg} min</b></div>${m('Coach trust', R.coach || 55)}${m('Teammates', R.team || 60)}${m('Front office', R.mgmt || 55)}${m('Morale', p.morale || 60)}<p class="hint">Coach trust rises when you outplay your rating and moves you up or down the rotation. Wins and assists help with teammates.</p></section>
     <section class="card"><h3>${verb}</h3>${tr}</section>`;
 }
@@ -10609,9 +10685,10 @@ function quickSettings(inGame) {
   <div class="card"><h3>Shooting</h3><div class="pn-opts">${sel('jumpShot', 'Your jump shot', [['auto', "Each player's own"]].concat(Object.entries(JUMPSHOTS).map(([k, J]) => [k, J.name])))}</div>
     <label class="tgl"><input type="checkbox" data-c="optB" data-v="meter" ${s.meter ? 'checked' : ''}> Show the shot meter</label>
     <label class="slider"><span>No-meter timing bonus<em>Bigger green window when the meter is off</em></span><input type="range" min="1" max="1.3" step="0.05" value="${s.noMeterBonus || 1.15}" data-c="optN" data-v="noMeterBonus"><b>${Math.round(((s.noMeterBonus || 1.15) - 1) * 100)}%</b></label><div class="pn-opts">
-    ${sel('meterStyle', 'Style', [['arc', 'Arc'], ['vbar', 'Vertical bar'], ['hbar', 'Horizontal bar'], ['ring', 'Ring'], ['line', 'Pro line'], ['ladder', 'Ladder']])}
+    ${sel('meterStyle', 'Style', [['curve', 'Curved bar (new)'], ['arc', 'Arc'], ['vbar', 'Vertical bar'], ['hbar', 'Horizontal bar'], ['ring', 'Ring'], ['line', 'Pro line'], ['ladder', 'Ladder']])}
     ${sel('meterSize', 'Size', [[0.8, 'Small'], [1, 'Medium'], [1.25, 'Large']], 'opt')}
-    ${sel('meterPos', 'Position', [['side', 'Beside the shooter'], ['above', 'Above the head'], ['feet', 'At the feet']])}</div></div>
+    ${sel('meterPos', 'Position', [['side', 'Beside the shooter'], ['above', 'Above the head'], ['feet', 'At the feet']])}
+    <label>Green sound<span class="row-inline"><select data-c="optS" data-v="greenSnd">${[['chime', 'Chime'], ['ding', 'Ding'], ['pop', 'Pop'], ['classic', 'Classic clip'], ['off', 'Off']].map(([v, t]) => `<option value="${v}" ${(s.greenSnd || 'chime') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn sm ghost" data-a="greenTry">Play</button></span></label></div></div>
   <div class="card"><h3>Controls</h3><div class="pn-opts">${sel('callKey', 'Call for ball', [['KeyX', 'X'], ['KeyB', 'B'], ['KeyT', 'T'], ['KeyE', 'E (same as pass)']])}</div><p class="hint">Off the ball, press it (or Pass) to wave for the ball. Gamepad: Back/View button.</p></div>
   <div class="card"><h3>Defense indicator</h3><label class="tgl"><input type="checkbox" data-c="optB" data-v="arrowOn" ${s.arrowOn !== false ? 'checked' : ''}> Show who you're guarding (flat marker on the floor)</label><div class="pn-opts">
     ${sel('arrowSize', 'Size', [[0.75, 'Small'], [1, 'Medium'], [1.35, 'Large']], 'opt')}
@@ -10714,7 +10791,7 @@ function onGameEnd(res, g) {
     const strip = b => b.map(l => { const o = { pid: l.pid }; STAT_KEYS.forEach(k => o[k] = l[k] || 0); return o; });
     const userRes = { hs: res.score[hIdx], as: res.score[aIdx], hbox: strip(res.box[hIdx]), abox: strip(res.box[aIdx]), ot: res.ot, qMin: ctx.qEff || g.qLen || FR.opt().qPlay };
     const lpBefore = F.mode === 'legacy' && PL(F.legacyPid) ? PL(F.legacyPid).xp : 0;
-    FR.simDay(userRes); FR.save();
+    F.playedNow = true; try { FR.simDay(userRes); } finally { F.playedNow = false; } FR.save();
     let xp = F.mode === 'legacy' && PL(F.legacyPid) ? PL(F.legacyPid).xp - lpBefore : 0, star = null;
     const me = F.mode === 'legacy' && PL(F.legacyPid), ui = F.userTid === ev.h ? hIdx : aIdx, line = me && res.box[ui].find(l => l.pid === me.id);
     if (me && line && line.min > 0) {   // Be the Star: game grade and the per-game goals
@@ -10724,7 +10801,7 @@ function onGameEnd(res, g) {
       star = { grade: gr, goals, bonus, name: pname(me) };
     }
     S.post = { teams, score: res.score, box: res.box, hl: res.hl, ot: res.ot, back: 'fr', star, note: xp ? `+${xp} XP earned for ${esc(pname(PL(F.legacyPid)))}${star && star.bonus ? ` (${star.bonus} from game goals)` : ''}.` : '' };
-  } else if (ctx.kind === 'practice' && g.mode !== 'scrimmage') { S.post = null; UI.toast(g.mode === 'oneonone' ? `Final: ${g.teams[0].score}–${g.teams[1].score}` : 'Drill complete'); UI.go('practice'); return; }
+  } else if (ctx.kind === 'practice' && g.mode !== 'scrimmage') { S.post = null; UI.toast(g.mode === 'oneonone' ? `Final: ${g.teams[0].score}–${g.teams[1].score}` : 'Drill complete'); UI.go(ctx.back || 'practice'); return; }
   else S.post = { teams, score: res.score, box: res.box, hl: res.hl, ot: res.ot, back: ctx.back || 'playnow' };
   UI.go('post');
 }
@@ -10775,7 +10852,7 @@ ACT.frPlay = () => {
 };
 ACT.trqAsk = () => { const r = FR.requestTrade(); FR.save(); if (r && r.msg) UI.toast(r.msg); UI.render(); };
 ACT.trqResp = v => { const m = FR.treqRespond(v); FR.save(); if (m) UI.toast(m); UI.render(); };
-ACT.trqGo = v => { FR.treqAccept(+v); FR.save(); S.frMsg = `Welcome to ${TM(F.userTid).city}.`; UI.render(); };
+ACT.trqGo = v => { const err = FR.treqAccept(+v); FR.save(); if (err) UI.toast(err); else S.frMsg = `Welcome to ${TM(F.userTid).city}.`; UI.render(); };
 ACT.frNextSeason = () => { FR.startNextSeason(); FR.save(); S.trade = null; S.frMsg = F.phase === 'done' ? 'This save has reached its end.' : `Welcome to the ${F.year} season.`; UI.render(); };
 ACT.resign = v => { FR.resignPlayer(+v); FR.save(); UI.render(); };
 ACT.letgo = v => { FR.letGo(+v); FR.save(); UI.render(); };
@@ -10879,6 +10956,18 @@ function boot() {
 window.addEventListener('DOMContentLoaded', boot);
 ACT.fmKind = v => { S.fmKind = v === 'legacy' ? 'legacy' : 'gm'; UI.render(); };
 ACT.fmStar = () => UI.go('franchise', { fmKind: 'legacy' });
+// MyNBA / Be the Star shootaround: your team on the training-facility court; Tab switches to the next player (Be the Star starts on you)
+ACT.frShoot = () => {
+  const U = FR.liveTeam(F.userTid), O = FR.liveTeam(F.teams.find(t => t.id !== F.userTid).id), me = F.mode === 'legacy' ? F.legacyPid : null;
+  U.players = U.players.filter(p => !p.inj || p.id === me); if (!U.players.length) return UI.toast('Nobody on the roster is healthy enough to practice.');
+  const order = U.players.slice().sort((a, b) => (b.id === me) - (a.id === me) || U.lineup.indexOf(a.id) - U.lineup.indexOf(b.id)); U.lineup = order.map(p => p.id);
+  const L = PARK_LOCS.find(l => l.id === 'training') || PARK_LOCS[0];
+  launchGame({ teams: [U, O], homeIdx: 0, female: false, difficulty: SETTINGS.difficulty, human: ['p1', null], mode: 'shootaround', saTeam: true, practicePid: U.lineup[0], skipIntro: true,
+    venue: 'park', parkStyle: PARK_STYLES.find(p => /train/i.test(p.name || p.id || '')) || PARK_STYLES[0], court: { loc: 'training', court: L.court, apron: L.apron, key: L.key, time: 'day' },
+    onEnd: onGameEnd }, { kind: 'practice', back: 'fr' });
+  UI.toast('Shootaround: Tab switches to the next player on your roster. Pause (P) to leave.');
+};
+ACT.greenTry = () => { try { Snd.init && Snd.init(); } catch (e) { } Snd.green(); };
 'use strict';
 /* ===== blacktop.js — street mode: pick any players, 1v1 / 2v2 / 3v3 at the park ===== */
 const BT_UNIS = [
