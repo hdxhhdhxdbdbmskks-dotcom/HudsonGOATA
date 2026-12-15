@@ -6323,7 +6323,7 @@ const GRAV = 32.17, STEP = 1 / 60;   // Earth gravity in ft/s²
 // ball paths and move timing (tied to each move's duration), defender reactions (same speed/acceleration model). Tune here, not in timers.
 const PACE = {
   run: 0.9,                 // top speed of everyone (the Game Speed slider still applies on top)
-  accel: 0.85,              // how hard players accelerate / brake / turn
+  accel: 0.68,              // how hard players accelerate / brake / turn
   handler: { moving: 0.78, sprint: 0.88 },   // ball handler's share of top speed: normal dribble vs. Shift (fast break). Dribble moves run below these
   moveDur: 1.2,             // every dribble move takes this much longer (more readable, same timing shape)
   spin: 1.3,                // the spin on top of that: a deliberate move, not a flick
@@ -6422,7 +6422,7 @@ class Game {
   reach(p) { return this.PH(p).reach / 12 + p.z; }
   possTeam() { const b = this.ball; if (b.h) return b.h.ti; if (b.st === 'pass') return b.pass.from.ti; if (b.st === 'shot') return b.shot.ti; if (b.st === 'loose') return -1; return this.off; }
   react(ti) { return this.isHumanTeam(ti) ? 0.18 : REACT[this.diff]; }
-  maxSpd(p) { return (12.5 + p.d.a.spd * 0.065) * (0.78 + 0.22 * p.energy) * (this.ball.h === p ? (0.86 + p.d.a.hdl * 0.0013) * (p.sprint ? PACE.handler.sprint : PACE.handler.moving) : 1) * PACE.run * (p.post ? 0.55 : 1) * (1 - 0.55 * clamp(p.slow / 0.35, 0, 1)) * (p.burst > 0 ? 1.35 : 1) * (0.85 + SETTINGS.sl.speed / 100 * 0.3); }
+  maxSpd(p) { const bh = this.ball.h, onB = bh && bh.ti !== p.ti && !p.human && p.man === bh && Math.hypot(bh.x - p.x, bh.y - p.y) < 9; return (onB ? 0.86 : 1) * (12.5 + p.d.a.spd * 0.065) * (0.78 + 0.22 * p.energy) * (this.ball.h === p ? (0.86 + p.d.a.hdl * 0.0013) * (p.sprint ? PACE.handler.sprint : PACE.handler.moving) : 1) * PACE.run * (p.post ? 0.55 : 1) * (1 - 0.55 * clamp(p.slow / 0.35, 0, 1)) * (p.burst > 0 ? 1.2 : 1) * (0.85 + SETTINGS.sl.speed / 100 * 0.3); }
   onBallDef(h) { const D = this.teams[1 - h.ti].on; let best = null, bd = 99; D.forEach(d => { const k = Math.hypot(d.x - h.x, d.y - h.y); if (d.man === h && k < 9) { best = d; bd = -1; } else if (bd >= 0 && k < bd) { best = d; bd = k; } }); return best; }
   closestDef(p) {
     const D = this.teams[1 - p.ti].on; const bx = bX(p.ti); let best = null, bd = 99;
@@ -7369,7 +7369,7 @@ class Game {
       const lat = s.mx * rt.x + s.my * rt.y, fwd = s.mx * fw.x + s.my * fw.y;
       if (Math.abs(lat) < 0.3 && Math.abs(fwd) < 0.3) type = sp0 < 4 ? 'sizeup' : 'hesi';
       else if (fwd < -0.55) type = p.human ? 'cross' : 'btwn';
-      else if (Math.sign(lat) === -hand || Math.abs(lat) < 0.3) type = s.sprint ? 'behind' : 'cross';
+      else if (Math.sign(lat) === -hand || Math.abs(lat) < 0.3) type = s.sprint && !p.human ? 'behind' : 'cross';   // for you, behind-the-back is only X
       else type = (fwd > 0.5 && s.sprint) ? 'spin' : 'inout';
     }
     if (!type && s && s.ai) type = s.ai;
@@ -7382,7 +7382,7 @@ class Game {
     const f = p.face || 0, fw = { x: Math.cos(f), y: Math.sin(f) }, rt = { x: Math.sin(f), y: -Math.cos(f) }, hand = p.hand || 1;
     const chained = p.lastMvEnd != null && this.t - p.lastMvEnd < 0.3 * pk.chain && type !== 'launch';
     p.combo = chained ? Math.min(3, (p.combo || 0) + 1) : 0;
-    const base = { cross: 0.34, btwn: 0.38, behind: 0.44, inout: 0.36, hesi: 0.5, spin: 0.56, sizeup: 0.62, sb: 0.6, side: 0.48, retreat: 0.66, launch: 0.34 }[type];
+    const base = { cross: 0.34, btwn: 0.38, behind: 0.44, inout: 0.36, hesi: 0.5, spin: 0.56, sizeup: 0.62, sb: 0.72, side: 0.48, retreat: 0.66, launch: 0.34 }[type];
     const dur = base * PACE.moveDur * (type === 'spin' ? PACE.spin : 1) * pk.dur * (1.18 - p.d.a.hdl / 330) * (p.energy < 0.5 ? 1.1 : 1) * Math.pow(1 - 0.07 * pk.chain, p.combo);
     const swap = type === 'cross' || type === 'btwn' || type === 'behind' || type === 'spin';
     const to = swap ? -hand : hand;
@@ -7441,13 +7441,13 @@ class Game {
     else if (m.type === 'sizeup') { tx = v0x * 0.1; ty = v0y * 0.1; kb = 1.5; }
     else if (m.type === 'sb') {   // 1 setup: stop and sink · 2 separation: one hop straight back · 3 plant: stick it · 4 recover into a shooting stance
       if (m.chain == null) { m.chain = p.lastSbEnd != null && this.t - p.lastSbEnd < 0.9 ? Math.min(3, (p.sbChain || 0) + 1) : 0; p.sbChain = m.chain; }
-      const sep = 29 * m.pk.sb * (0.85 + p.d.a.hdl / 600) * Math.pow(0.8, m.chain);   // a real hop: ~3.5-4 ft from a standstill   // a second and third step-back in a row give less and less
-      if (u < 0.18) { tx = v0x * 0.15; ty = v0y * 0.15; kb = 2.8 + ag; }
-      else if (u < 0.55) { const kk = Math.sin((u - 0.18) / 0.37 * Math.PI); tx = -m.dx * sep * kk; ty = -m.dy * sep * kk; ka = 4; kb = 2; kt = 2.5; cap = 230; }   // the hop is explosive: its own limit
+      const sep = 15 * m.pk.sb * (0.85 + p.d.a.hdl / 600) * Math.pow(0.8, m.chain);   // a real hop: ~3.5-4 ft from a standstill   // a second and third step-back in a row give less and less
+      if (u < 0.16) { tx = v0x * 0.15; ty = v0y * 0.15; kb = 2.8 + ag; }
+      else if (u < 0.64) { const kk = Math.sin((u - 0.16) / 0.48 * Math.PI); tx = -m.dx * sep * kk; ty = -m.dy * sep * kk; ka = 3; kb = 2; kt = 2.5; cap = 120; }   // one push-off back: firm, not yanked
       else { tx = 0; ty = 0; kb = 3.6 + ag; cap = 230; if (!m.plant) { m.plant = true; p.sbT = 0.75; Snd.squeak(p.x, p.y); } } }
     else if (m.type === 'side') { if (u < 0.65) { const kk = Math.sin(u / 0.65 * Math.PI), v = 17 * m.pk.sb * kk; tx = m.dx * v; ty = m.dy * v; ka = 2.2; kt = 2.5; } else { tx = 0; ty = 0; kb = 3.2 + ag; if (!m.plant) { m.plant = true; p.sbT = 0.6; } } }
     else if (m.type === 'retreat') { tx = -m.dx * 7.5 * k + v0x * 0.2; ty = -m.dy * 7.5 * k + v0y * 0.2; kb = 1.3; }
-    else if (m.type === 'launch') { const v = (7 + p.d.a.spd * 0.05) * m.pk.first * k; tx = p.dvx + m.dx * v; ty = p.dvy + m.dy * v; ka = 1.8 + 0.5 * m.pk.first; kt = 1.6; }
+    else if (m.type === 'launch') { const v = (1 + p.d.a.spd * 0.02) * m.pk.first * k; tx = p.dvx + m.dx * v; ty = p.dvy + m.dy * v; ka = 1.35 + 0.3 * m.pk.first; kt = 1.6; }
     p.mvT = { x: tx, y: ty }; p.mvK = { a: ka, b: kb, t: kt, cap }; p.mvx = p.mvy = 0;
     if (!m.swapped && u >= 0.5) { m.swapped = true; p.hand = m.to; p.handPos = m.to; }
     if (!m.judged && u >= 0.55) { m.judged = true; this.judgeMove(p, m); }
@@ -7895,14 +7895,15 @@ class Game {
       if (p.stepT > 0) { p.stepT -= dt; } else {
         const ex = dvx - p.vx, ey = dvy - p.vy, m = Math.hypot(ex, ey);
         if (p.st === 'shoot' || p.z > 0.05 || p.pm) {   // shot gathers, jumps and post moves keep their scripted motion
-          const acc = (40 + p.d.a.spd * 0.25) * (p.human ? 1.15 : 1), mx = acc * dt;
+          const setShot = p.st === 'shoot' && p.z <= 0.05 && p.shotInfo && p.shotInfo.sb; if (setShot) { dvx = 0; dvy = 0; }   // out of a step-back: plant and rise, don't skate
+          const acc = (40 + p.d.a.spd * 0.25) * (p.human ? 1.15 : 1) * (setShot ? 2.2 : 1), mx = acc * dt;
           if (m > mx) { p.vx += ex / m * mx; p.vy += ey / m * mx; } else { p.vx = dvx; p.vy = dvy; }
         } else if (m > 1e-4) {
           // momentum: speeding up (attribute + weight), braking (stronger), turning (harder at speed)
           const v0 = Math.hypot(p.vx, p.vy), wt = (p.d.wt || 210) - 210;
           // dribble moves scale accelerate / brake / turn (plant, push-off); an on-ball defender's lateral quickness and reads set his
           const K = p.move && p.mvK ? p.mvK : null, bh = this.ball.h, guard = !p.human && bh && bh.ti !== p.ti && p.man === bh && Math.hypot(bh.x - p.x, bh.y - p.y) < 9 ? (0.78 + 0.32 * p.d.a.perD / 99) * DEF.lateral : 1;
-          const A0 = (16 + p.d.a.spd * 0.27 - wt * 0.06) * (p.human ? 1.12 : 1) * (p.boost > 0 ? 1.4 : 1) * guard * PACE.accel, A = A0 * (K ? K.a : 1), Bk = (A0 * 2.1 + 24) * (K ? K.b : 1);
+          const A0 = (16 + p.d.a.spd * 0.27 - wt * 0.06) * (p.human ? 1.12 : 1) * (p.boost > 0 ? 1.2 : 1) * guard * PACE.accel, A = A0 * (K ? K.a : 1), Bk = (A0 * 0.95 + 12) * (K ? K.b : 1);   // braking takes a step or two, not a frame
           if (v0 < 1.5) { const mx = Math.min(A * 1.25, 125) * dt; if (m > mx) { p.vx += ex / m * mx; p.vy += ey / m * mx; } else { p.vx = dvx; p.vy = dvy; } }
           else {
             const ux = p.vx / v0, uy = p.vy / v0, ep = ex * ux + ey * uy, qx = ex - ep * ux, qy = ey - ep * uy, qm = Math.hypot(qx, qy);
@@ -7932,7 +7933,7 @@ class Game {
           else want = spd > 3 && off < 1.75 ? vA : hoopA; }
         else if (pt === p.ti || pt < 0) want = spd > 3 ? Math.atan2(p.vy, p.vx) : Math.atan2(b.y - p.y, b.x - p.x);
         else { const tg = b.h || b; const near = Math.hypot(tg.x - p.x, tg.y - p.y) < 14; want = (near || spd < 9) ? Math.atan2(tg.y - p.y, tg.x - p.x) : Math.atan2(p.vy, p.vx); }
-        let da = want - p.face; da = Math.atan2(Math.sin(da), Math.cos(da)); p.face += da * Math.min(1, dt * 11);
+        let da = want - p.face; da = Math.atan2(Math.sin(da), Math.cos(da)); const wMax = (spd > 4 ? 10 : 12) * dt; p.face += clamp(da * Math.min(1, dt * 11), -wMax, wMax);   // ~570°/s moving: a turn, not a flip
         if (p.faceOv != null) p.face = p.faceOv;
         p.fx = Math.cos(p.face) >= 0 ? 1 : -1;
         p.handPos += ((p.hand || 1) - (p.handPos || 1)) * Math.min(1, dt * 9); }
@@ -8001,7 +8002,7 @@ class Game {
         const sp = Math.hypot(b.lvx, b.lvy), pk = dribPkg(p.d, p.human), kRun = clamp((sp - 2) / 5, 0, 1);
         // the ball's frame turns with the body as drawn (same smoothing as the rig's yaw), not with the raw facing, which can jump
         if (b.dFP !== p || b.dFace == null || this.t - (b.dT || -9) > 0.05) { b.dFace = p.face; b.dFP = p; }
-        { let dy = p.face - b.dFace; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); b.dFace += dy * (1 - Math.exp(-dt * (Math.abs(dy) > 1.2 ? 30 : 22))); }
+        { let dy = p.face - b.dFace; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (p.move && p.move.type === 'spin') b.dFace = p.face; else b.dFace += dy * (1 - Math.exp(-dt * (Math.abs(dy) > 1.2 ? 30 : 22))); }
         const fwD = { x: Math.cos(b.dFace), y: Math.sin(b.dFace) }, rtD = { x: Math.sin(b.dFace), y: -Math.cos(b.dFace) };
         const rate = p.post ? 2.5 : lerp(2.1 + Math.min(sp, 14) * 0.075 + (p.sprint ? 0.15 : 0), clamp(sp / 14, 0.6, 1.45) / 0.66, kRun);   // standing: quick pound; running: one bounce per stride (matches DribbleRun)
         const ph0 = b.dribT - Math.floor(b.dribT); b.dribT += dt * rate;
@@ -8010,14 +8011,14 @@ class Game {
           const u = clamp(m.t / m.dur, 0, 1), e = u * u * (3 - 2 * u);
           const hz = p.h * 0.42, bz = Math.abs(Math.cos(u * Math.PI)); top = hz; ph = u; fwd = 0.6;
           if (m.type === 'cross') { lat = lerp(m.from, m.to, e) * 0.95; fwd = 0.85 + 0.95 * Math.sin(u * Math.PI); z = 0.39 + (hz - 0.39) * bz; }   // the V crosses well in front of both feet
-          else if (m.type === 'btwn') { lat = lerp(m.from, m.to, e) * 0.8; fwd = 0.55 - 0.6 * Math.sin(u * Math.PI); z = 0.39 + (hz * 0.8 - 0.39) * bz; }
-          else if (m.type === 'behind') { const a = u * Math.PI; lat = m.from * Math.cos(a) * 0.95; fwd = 0.55 * Math.cos(a) - 0.95 * Math.sin(a); z = 0.39 + (hz - 0.39) * bz; }
+          else if (m.type === 'btwn') { lat = lerp(m.from, m.to, e) * 1.05; fwd = 0.72 + 0.5 * lat * m.from / 1.05; z = 0.39 + (hz * 0.72 - 0.39) * Math.min(bz, Math.pow(Math.min(1, Math.abs(lat)), 2.5)); }   // wide outside the legs, LOW through the gap (where the shins are far apart), up outside the front leg
+          else if (m.type === 'behind') { const a = u * Math.PI; lat = m.from * Math.cos(a) * 1.05; fwd = 0.55 * Math.cos(a) - 1.15 * Math.sin(a); z = 0.39 + (hz - 0.39) * bz; }
           else if (m.type === 'inout') { lat = m.from * (0.95 - 0.85 * Math.sin(u * Math.PI)); fwd = 0.7; z = hz * (0.75 + 0.2 * Math.sin(u * Math.PI)); }
           else if (m.type === 'hesi') { lat = m.from * 0.95; fwd = 0.55; z = u < 0.55 ? hz * 1.05 : 0.39 + (hz - 0.39) * Math.abs(Math.sin((u - 0.55) / 0.45 * Math.PI)); ph = u < 0.55 ? 0 : (u - 0.55) / 0.45; }
-          else if (m.type === 'sizeup') { const a = u * Math.PI * 2; lat = m.from * Math.cos(a) * 0.85; fwd = 0.5 - 0.55 * Math.abs(Math.sin(a)); z = 0.39 + (hz * 0.75 - 0.39) * Math.abs(Math.cos(a)); ph = (u * 2) % 1;
+          else if (m.type === 'sizeup') { const a = u * Math.PI * 2; lat = m.from * Math.cos(a) * 1.05; fwd = 0.72 + 0.5 * lat * m.from / 1.05; z = 0.39 + (hz * 0.7 - 0.39) * Math.pow(Math.abs(Math.cos(a)), 2.5); ph = (u * 2) % 1;
             hand = Math.abs(lat) > 0.12 ? Math.sign(lat) : (b.dHand || hand);   // the ball goes across and back: the hand it is on owns it
             if (!m.b2 && u > 0.75) { m.b2 = true; if (!this.attract) Snd.dribble(b.x, b.y, 8, hand); } }
-          else { lat = lerp(m.from, m.to, e) * 0.75; fwd = 0.45 - 0.6 * Math.sin(u * Math.PI); z = hz * (0.85 - 0.1 * Math.sin(u * Math.PI)); }   // spin: the ball is pulled in tight to the hip (protected) as the body turns, and changes hands behind the turn
+          else { lat = lerp(m.from, m.to, e) * 0.6; fwd = 0.3 - 0.32 * Math.sin(u * Math.PI); z = hz * (0.85 - 0.1 * Math.sin(u * Math.PI)); }   // spin: the ball is pulled in tight to the hip (protected) as the body turns, and changes hands behind the turn
           if (!m.bounced && u > (m.type === 'sizeup' ? 0.25 : 0.5) && (m.type === 'cross' || m.type === 'btwn' || m.type === 'behind' || m.type === 'sizeup')) { m.bounced = true; if (!this.attract) Snd.dribble(b.x, b.y, 10, hand); }
         } else {
           // plain dribble: pushed out of the hand (fast), floor at F, rises and slows into the hand at the top
@@ -8291,7 +8292,7 @@ const REN = {
   ok: false, W: 0, H: 0, yaw: Math.PI / 2, D: 60, Hh: 40, tgt: { x: 47, y: 25 }, camFwd: { x: 0, y: 1 }, models: new Map(), arenaG: undefined, last: 0, clockStr: '',
   init(cv) {
     this.cv = cv; this.ov = document.getElementById('ov'); this.o = this.ov.getContext('2d');
-    addEventListener('resize', () => this.resize());
+    addEventListener('resize', () => { this.needResize = true; });
     if (!window.THREE) { this.fail(); return; }
     try { this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch (e) { this.fail(); return; }
     this.ok = true; const r = this.r;
@@ -8315,11 +8316,11 @@ const REN = {
     const fps = P.n / P.t; P.t = 0; P.n = 0; this.fps = fps; if (P.cool > 0) { P.cool--; return; }
     const auto = SETTINGS.gfx === 'auto', minRes = auto ? 0.6 : 0.75, tgt = Math.min(SETTINGS.fps || 60, 60);
     if (fps < tgt * 0.83) {
-      P.good = 0;
-      if ((this.res || 1) > minRes + 0.01) { this.res = Math.max(minRes, (this.res || 1) - 0.12); this.resize(); }
+      P.good = 0; P.ceil = this.res || 1; P.ceilT = 30;   // remember the level that was too slow, so it doesn't bounce back to it (each change re-sizes the buffers: a hitch)
+      if ((this.res || 1) > minRes + 0.01) { this.res = Math.max(minRes, (this.res || 1) - 0.12); this.needResize = true; }
       else if (auto && this.q !== 'low') { this.q = this.q === 'high' ? 'medium' : 'low'; this.res = 1; this.applyGfx(); if (window.UI) UI.toast('Graphics set to ' + this.q + ' for smoother play'); }
       P.cool = 1;
-    } else if (fps > tgt * 0.95) { if (++P.good >= 3 && (this.res || 1) < 1) { this.res = Math.min(1, (this.res || 1) + 0.1); this.resize(); P.good = 0; } }
+    } else if (fps > tgt * 0.95) { if (P.ceilT > 0) P.ceilT--; const top = P.ceilT > 0 ? (P.ceil || 1) - 0.05 : 1; if (++P.good >= 3 && (this.res || 1) < top - 0.01) { this.res = Math.min(top, (this.res || 1) + 0.1); this.needResize = true; P.good = 0; } } else if (P.ceilT > 0) P.ceilT--;
   },
   fail() { const m = document.createElement('div'); m.className = 'nogl'; m.textContent = 'Your browser could not start 3D graphics (WebGL). Try enabling hardware acceleration, or open the game in a different browser.'; document.body.appendChild(m); this.resize(); },
   applyGfx() {
@@ -8329,7 +8330,7 @@ const REN = {
     this.r.shadowMap.enabled = sh; this.sun.castShadow = sh;
     const ms = P.sm || (q === 'high' ? 2048 : 1024); if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
-    this.resize();
+    this.needResize = true; if (!this.last) this.resize();
   },
   resize() {
     this.W = innerWidth; this.H = innerHeight; const q = this.q || 'high';
@@ -8610,6 +8611,9 @@ const REN = {
   },
   draw(g) {
     const now = performance.now(), dt = Math.min(0.1, (now - (this.last || now)) / 1000); this.last = now;
+    // size changes wait until just before a render: re-sizing the canvas clears it, and if that happened after this frame's
+    // render (Auto quality runs after drawing) the browser showed the cleared, black canvas for a frame: the black flashes
+    if (this.needResize) { this.needResize = false; this.resize(); }
     if (!this.ok) { this.o.clearRect(0, 0, this.W, this.H); return; }
     if (this.ed && this.ed.on && !g) { this.ed.draw(dt); return; }
     if (g !== this.arenaG && g) this.setArena(g);
@@ -9490,6 +9494,9 @@ class KitRig {
     this.hud = isHudsonD(d) && !!KIT.hsrc;
     const m = this.model = THREE.SkeletonUtils.clone(this.hud ? KIT.hsrc : KIT.src); this.root.add(m); m.scale.setScalar(M2FT);
     this.n = {}; m.traverse(o => { if (o.name) this.n[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.receiveShadow = false; } });
+    // shadow casting: only the parts that make the silhouette (skin, jersey, shorts, shoes, hair). Eyes, brows, trims, socks, soles,
+    // beard and headband sit inside that outline, so their shadow draws (one per part per player per frame) changed nothing on screen
+    m.traverse(o => { if (o.isMesh && o.material) { const mn = o.material.name || ''; if (/^(Eyes|JerseyTrim|ShortsTrim|Socks|ShoeSoles|Accessory)$/.test(mn) || o.name === 'Beard' || (mn === 'Hair' && !/^Hair/.test(o.name))) o.castShadow = false; } });
     this.mats = {}; const seen = new Map();
     m.traverse(o => { if (!o.isMesh) return; const k = o.material.name; if (!seen.has(o.material)) seen.set(o.material, o.material.clone()); o.material = seen.get(o.material); (this.mats[k] = this.mats[k] || []).push(o.material); });
     this.mixer = new THREE.AnimationMixer(m); this.acts = {};
@@ -9635,7 +9642,7 @@ class KitRig {
     const f = p.face != null ? p.face : 0, b = g.ball;
     this.root.position.copy(W3f(p.x, p.y, p.z));
     const ty = Math.atan2(Math.cos(f), -Math.sin(f)); if (this.yaw == null) this.yaw = ty;
-    let dy = Math.atan2(Math.sin(ty - this.yaw), Math.cos(ty - this.yaw)); this.yaw += Math.abs(dy) > 1.2 ? dy * (1 - Math.exp(-dt * 30)) : dy * (1 - Math.exp(-dt * 22)); this.root.rotation.y = this.yaw;
+    let dy = Math.atan2(Math.sin(ty - this.yaw), Math.cos(ty - this.yaw)); if (p.move && p.move.type === 'spin') this.yaw = ty; else this.yaw += Math.abs(dy) > 1.2 ? dy * (1 - Math.exp(-dt * 30)) : dy * (1 - Math.exp(-dt * 22)); this.root.rotation.y = this.yaw;
     const spd = Math.hypot(p.vx, p.vy), air = p.z > 0.12, info = p.shotInfo || {};
     const holder = (g.repH || b.h) === p && (b.st === 'held' || !!g.replay);
     const pt = g.possTeam(), onDef = pt >= 0 && pt !== p.ti, live = g.phase === 'live';
@@ -9672,9 +9679,13 @@ class KitRig {
     const crossMv = holder && mv && (mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'behind') && this.acts.CrossoverM;
     const dribbling = holder && live && !p.pm && !air;
     if (base) {
-      if (dribbling) { const k = clamp((spd - 2) / 5, 0, 1);
+      if (dribbling) {
+        this.sSm = (this.sSm == null ? spd : this.sSm) + (spd - (this.sSm == null ? spd : this.sSm)) * (1 - Math.exp(-dt / 0.18));
+        let sB = this.sSm;
+        if (mv) { if (this.mvBaseMv !== mv) { this.mvBaseMv = mv; this.mvBaseSpd = /^(sb|retreat|side|hesi|sizeup|spin|btwn)$/.test(mv.type) ? 0 : this.sSm; } sB = this.mvBaseSpd; }   // locked for the whole move
+        const k = clamp((sB - 2) / 5, 0, 1);
         if (crossMv) { const cw = 0.8 * Math.min(1, mu / 0.12), cn = (mv.from || 1) > 0 ? 'Crossover' : 'CrossoverM'; T[cn] = cw; const DM = (mv.from || 1) > 0 ? '' : 'M'; T['Dribble' + DM] = (1 - k) * (1 - cw); T['DribbleRun' + DM] = k * (1 - cw); }
-        else { const kw = clamp((spd - 2.5) / 2, 0, 1), kr = clamp((spd - 7) / 3, 0, 1); T['Dribble' + Mh] = 1 - kw; T.Walk = kw * (1 - kr); T['DribbleRun' + Mh] = kw * kr; } }   // walking dribble: real walking legs (the arms are on the ball by IK)
+        else { const kw = clamp((sB - 2.5) / 2, 0, 1), kr = clamp((sB - 7) / 3, 0, 1); T['Dribble' + Mh] = 1 - kw; T.Walk = kw * (1 - kr); T['DribbleRun' + Mh] = kw * kr; } }   // walking dribble: real walking legs (the arms are on the ball by IK)
       else if (onDef && live && !air && (p.armsDraw || 0) > 0.3 && !(p.sprint && fwdV > 9)) { const k = clamp((spd - 6) / 6, 0, 1) * (Math.abs(fwdV) > Math.abs(latV) ? 1 : 0); T[latV > 0.5 && this.acts.DefenseSlideM ? 'DefenseSlideM' : 'DefenseSlide'] = 1 - k; T.Run = k; }
       else { const kw = clamp(spd / 3, 0, 1), kr = clamp((spd - 6) / 7, 0, 1); T.Idle = 1 - kw; T.Walk = kw * (1 - kr); T.Run = kr; }
     }
@@ -9711,7 +9722,7 @@ class KitRig {
       if (!mv) drop += clamp(-aF / 140, 0, 0.25);                        // braking sinks the hips
       lean += clamp(aF / 170, -0.16, 0.12);
       if (mv) {
-        if (mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'behind') { drop += 0.28 * s1; lean += 0.1 * s1; roll += -0.16 * (mv.from || 1) * Math.sin(Math.min(1, mu / 0.55) * Math.PI) * (mu < 0.55 ? 1 : 0) + 0.14 * (mv.to || 1) * (mu > 0.45 ? Math.sin((mu - 0.45) / 0.55 * Math.PI) : 0); twist = -0.26 * (mv.to || 1) * s1; }
+          if (mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'behind') { drop += 0.28 * s1; lean += 0.1 * s1; roll += -0.16 * (mv.from || 1) * Math.sin(Math.min(1, mu / 0.55) * Math.PI) * (mu < 0.55 ? 1 : 0) + 0.14 * (mv.to || 1) * (mu > 0.45 ? Math.sin((mu - 0.45) / 0.55 * Math.PI) : 0); twist = -0.26 * (mv.to || 1) * s1; }
         else if (mv.type === 'sb') { const q1 = mu < 0.18 ? mu / 0.18 : 1; drop += mu < 0.55 ? 0.3 * q1 : 0.48 * Math.sin(Math.min(1, (mu - 0.55) / 0.45 * 1.2) * Math.PI * 0.5 + 0.5 * Math.PI) + 0.18; lean += mu < 0.55 ? -0.12 * q1 : -0.06; }
         else if (mv.type === 'hesi') { drop += mu < 0.55 ? -0.05 : 0.3 * Math.sin((mu - 0.55) / 0.45 * Math.PI); lean += mu < 0.55 ? -0.1 * Math.sin(mu / 0.55 * Math.PI) : 0.22 * Math.sin((mu - 0.55) / 0.45 * Math.PI); }
         else if (mv.type === 'launch') { drop += 0.3 * s1; lean += 0.24 * s1; }
@@ -9753,7 +9764,7 @@ class KitRig {
         this.dCon = clamp(1 - (hz - b.z) / 0.35, 0, 1) * this.hw[own];
         // off arm: an arm bar out front when a defender is close, otherwise relaxed by the side (never a hand on the hip)
         const df = g.onBallDef ? g.onBallDef(p) : null, near = df ? clamp((7 - Math.hypot(df.x - p.x, df.y - p.y)) / 3, 0, 1) : 0, os = oth === 'R' ? 1 : -1;
-        this.guard = (this.guard || 0) + ((p.post ? 1 : near) - (this.guard || 0)) * (1 - Math.exp(-dt / 0.15));
+        this.guard = (this.guard || 0) + ((p.post ? 1 : Math.max(near, mv ? 0.6 : 0)) - (this.guard || 0)) * (1 - Math.exp(-dt / 0.12));
         // targets from the shoulder: a nearly straight arm hanging a little forward, or a bent arm bar out front
         const sh = this.n['UpperArm_' + oth].getWorldPosition(new THREE.Vector3()), L = (this.armA || 1) + (this.armB || 1);
         const relax = sh.clone().addScaledVector(up, -L * 0.86).addScaledVector(fw, L * 0.3).addScaledVector(rt, os * 0.22), bar = p.post ? sh.clone().addScaledVector(up, -L * 0.5).addScaledVector(fw, -L * 0.35).addScaledVector(rt, os * L * 0.55) : sh.clone().addScaledVector(up, -L * 0.45).addScaledVector(fw, L * 0.62).addScaledVector(rt, -os * 0.05);   // post: the free arm holds the defender off behind
@@ -9783,6 +9794,22 @@ class KitRig {
     }
     const J = p.js; if (J && (shooting || rel) && !layup && !dunking && air && J.kick) { const leg = this.n[this.lefty ? 'UpperLeg_R' : 'UpperLeg_L']; if (leg) { _kq.setFromAxisAngle(_k1.set(1, 0, 0), -J.kick * 1.3 * clamp(p.z / 1.0, 0, 1)); leg.quaternion.multiply(_kq); } }
   }
+  // ---- run-clip foot lock: the locomotion clip decides WHEN a foot is down; while it is, the foot stays where it landed ----
+  clipLock(p, dt, c) {
+    const { air, one, rt, fw, up } = c;
+    if (air || (one && one !== 'JumpShot')) { this.cl = null; return; }
+    if (!this.cl) this.cl = { L: { a: null, w: 0 }, R: { a: null, w: 0 } };
+    const P = { L: this.n.Foot_L.getWorldPosition(new THREE.Vector3()), R: this.n.Foot_R.getWorldPosition(new THREE.Vector3()) }, low = P.L.y < P.R.y ? 'L' : 'R';
+    for (const s of ['L', 'R']) {
+      // heights measured as if the hips weren't dropped into the dribble stance (the drop lowers the clip's feet into the floor)
+      const F = this.cl[s], cy = P[s].y + (this.cog || 0), lowS = s === low || Math.abs(P.L.y - P.R.y) < 0.06;
+      if (!F.a && lowS && cy < this.ankY + 0.07) { F.a = P[s].clone(); F.w = 1; }   // the pin is where the clip has the foot right now, so full weight at once doesn't pop                     // touchdown: pin it here
+      if (F.a && (cy > this.ankY + 0.16 || Math.hypot(F.a.x - P[s].x, F.a.z - P[s].z) > 1.3)) F.a = null;   // heel well up (or the body has run past it): let go
+      if (F.a) F.last = F.a.clone();
+      F.w += ((F.a ? 1 : 0) - F.w) * (1 - Math.exp(-dt / (F.a ? 0.012 : 0.03)));
+      if (F.w > 0.02 && F.last) { const tg = F.last.clone(); tg.y = Math.max(cy, this.ankY); this.ikLeg(s, tg, F.w, rt.clone().multiplyScalar(s === 'R' ? 0.1 : -0.1).add(fw).addScaledVector(up, 0.1).normalize()); }
+    }
+  }
   // ---- foot placement controller ----
   // Each foot has an anchor on the floor. A planted foot stays exactly where it is; when the body has moved far enough from it
   // (or a move calls for a plant / push-off step) it lifts and swings on an arc to where the body will be. Legs reach the
@@ -9796,7 +9823,8 @@ class KitRig {
     const locoSpd = this.fwt > 0.5 ? 4.2 : 3.2;   // hysteresis so a player at the edge doesn't flicker between the two
     const wT = air || (one && !shooting) || (one === 'JumpShot' && p.z > 0.02) || one === 'Dunk' || one === 'Layup' || one === 'Block' ? 0 : stance || spd < locoSpd ? 1 : 0;
     this.fwt = (this.fwt == null ? wT : this.fwt) + (wT - (this.fwt == null ? wT : this.fwt)) * (1 - Math.exp(-dt / 0.05));
-    if (this.fwt < 0.02) { this.fs = null; return; }
+    if (this.fwt < 0.02) { this.fs = null; this.clipLock(p, dt, c); return; }
+    this.cl = null;
     const hip = this.root.position.clone(); hip.y = 0;   // the body's ground position (not the swaying clip hips): a standing dribble doesn't drag the feet around
     const v = _kv.set(p.vx, 0, -p.vy), sp = Math.min(spd, 16);
     const ankle = this.ankY;
@@ -9817,9 +9845,14 @@ class KitRig {
       const once = (k, u0, fn) => { if (mu >= u0 && !this.fdone[k]) { this.fdone[k] = 1; fn(); } };
       const side = s => (s === 'R' ? 1 : -1), byHand = h => (h || 1) > 0 ? 'R' : 'L';
       const ddx = mv.dx || Math.cos(p.face), ddy = mv.dy || Math.sin(p.face), dW = new THREE.Vector3(ddx, 0, -ddy);   // move's direction (toward the rim for step moves)
-      if (mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'behind') {
+      if (mv.type === 'btwn' || mv.type === 'sizeup') {
+        const lf = mv.type === 'btwn' ? byHand(mv.to) : byHand(-(mv.from || 1)), tf = lf === 'L' ? 'R' : 'L';
+        once('stag1', 0.0, () => start(lf, hip.clone().addScaledVector(fw, 1.5 * ls).addScaledVector(rt, side(lf) * (mv.type === 'btwn' ? 0.72 : 0.5) * ls), 0.12, 0.26));
+        once('stag2', 0.0, () => start(tf, hip.clone().addScaledVector(fw, -0.75 * ls).addScaledVector(rt, side(tf) * 0.42 * ls), 0.12, 0.22));
+        if (mv.type === 'btwn') once('push', 0.62, () => { const nd = v.lengthSq() > 4 ? v.clone().normalize() : fw.clone(); start(tf, hip.clone().addScaledVector(nd, 1.0 * ls).addScaledVector(rt, side(tf) * 0.4), 0.16, 0.3); });
+      } else if (mv.type === 'cross' || mv.type === 'behind') {
         const pf = byHand(mv.from), nf = byHand(mv.to);
-        once('plant', 0.06, () => start(pf, hip.clone().addScaledVector(rt, side(pf) * 0.9 * ls).addScaledVector(fw, -0.05).addScaledVector(v, 0.12), 0.13, 0.3));   // plant wide and level (not stepping into the ball's path)   // plant hard on the outside foot
+        once('plant', 0.06, () => start(pf, hip.clone().addScaledVector(rt, side(pf) * 0.55 * ls).addScaledVector(fw, -0.05).addScaledVector(v, 0.1), 0.13, 0.3));   // plant wide and level (not stepping into the ball's path)   // plant hard on the outside foot
         once('push', 0.55, () => { const nd = v.lengthSq() > 4 ? v.clone().normalize() : rt.clone().multiplyScalar(side(nf)); start(nf, hip.clone().addScaledVector(nd, 1.1 * ls).addScaledVector(rt, side(nf) * 0.35), 0.16, 0.32); });   // explode: the other foot drives into the new direction
       } else if (mv.type === 'sb') {
         const trail = lead === 'L' ? 'R' : 'L', back = hip.clone().addScaledVector(dW, -2.3 * ls);
@@ -9842,7 +9875,7 @@ class KitRig {
     // except at running speed where the stride alternates quickly)
     const err = s => { const F = this.fs[s]; return F.sw ? 0 : F.a.distanceTo(want(s)); };
     const thr = (spd < 1.5 && !mv ? 0.85 : 0.5) + 0.035 * sp + (p.post ? 0.2 : 0), swT = clamp(0.32 - sp * 0.01, 0.18, 0.32);   // standing: only real stance adjustments
-    if (!(mv && (mv.type === 'sb' && mu < 0.75 || mv.type === 'spin' && mu < 0.85))) {
+    if (!(mv && (mv.type === 'sb' && mu < 0.75 || mv.type === 'spin' && mu < 0.85 || mv.type === 'sizeup' || mv.type === 'btwn' && mu < 0.6))) {   // planned stances hold
       const order = err('L') > err('R') ? ['L', 'R'] : ['R', 'L'];
       for (const s of order) { const o = s === 'L' ? 'R' : 'L', F = this.fs[s], O = this.fs[o];
         if (!F.sw && err(s) > thr && (!O.sw || O.sw.t / O.sw.T > (sp > 7 ? 0.45 : 0.8))) { start(s, want(s).addScaledVector(v, swT * 0.8), swT); break; } }
@@ -9851,8 +9884,8 @@ class KitRig {
     for (const s of ['L', 'R']) {
       const F = this.fs[s]; let pos = F.a, lift = 0;
       if (F.sw) { const S = F.sw; S.t += dt; const q = Math.min(1, S.t / S.T), e = q * q * (3 - 2 * q);
-        if (!S.fixed && !(mv && (mv.type === 'sb' || mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'behind' || mv.type === 'hesi' || mv.type === 'launch' || mv.type === 'side'))) S.to.lerp(want(s).addScaledVector(v, (S.T - S.t) * 0.8), 0.25);   // keep aiming at where the body is going
-        { const o = this.fs[s === 'L' ? 'R' : 'L'], sg = s === 'R' ? 1 : -1, oa = o.sw ? o.sw.to : o.a, gap = S.to.clone().sub(oa).dot(rt) * sg; if (gap < 0.45 * ls) S.to.addScaledVector(rt, sg * (0.45 * ls - gap)); }   // feet never cross
+        if (!S.fixed && !(mv && (mv.type === 'sb' || mv.type === 'cross' || mv.type === 'btwn' || mv.type === 'sizeup' || mv.type === 'behind' || mv.type === 'hesi' || mv.type === 'launch' || mv.type === 'side'))) S.to.lerp(want(s).addScaledVector(v, (S.T - S.t) * 0.8), 0.25);   // keep aiming at where the body is going
+        { const o = this.fs[s === 'L' ? 'R' : 'L'], sg = s === 'R' ? 1 : -1, oa = o.sw ? o.sw.to : o.a, gap = S.to.clone().sub(oa).dot(rt) * sg, ahead = Math.abs(S.to.clone().sub(oa).dot(fw)); if (gap < 0.45 * ls && ahead < 1.2) S.to.addScaledVector(rt, sg * (0.45 * ls - gap)); }   // feet never cross (a front/back stagger is fine)
         pos = S.from.clone().lerp(S.to, e); lift = S.h * Math.sin(q * Math.PI); if (q >= 1) { F.a.copy(S.to); F.sw = null; pos = F.a; } }
       // a planted foot can't be left too far behind: if the leg can't reach it, pick it up
       if (!F.sw && F.a.distanceTo(hip) > 2.6 * ls) start(s, want(s), 0.14);
@@ -10900,15 +10933,27 @@ const ED3 = {
   },
   open(d) {
     if (!this.build() || !initKit() || !KIT.ready) return false; this.close(true);
-    this.lp = { d, x: 0, y: 0, z: 0, h: d.ht / 12, energy: 1, s: emptyLine() };
-    this.rig = new KitRig(this.lp, this.uni(d), false); this.rig.root.rotation.y = 0; this.scene.add(this.rig.root);
+    // main-menu players are kept (one per mode): building a player model, its materials and textures took a 50-120 ms
+    // hitch every time the highlighted mode changed. Opening the editor for real drops the cache (looks may be edited there)
+    if (!this.menu) this.dropMenu();
+    const mk = this.menu ? (d.id || d.fn + d.ln) + '|' + (this.menuUni ? this.menuUni.body + this.menuUni.trim : '') : null, mc = this.mc || (this.mc = new Map());
+    if (mk && mc.has(mk)) { const c = mc.get(mk); this.lp = c.lp; this.rig = c.rig; }
+    else { this.lp = { d, x: 0, y: 0, z: 0, h: d.ht / 12, energy: 1, s: emptyLine() }; this.rig = new KitRig(this.lp, this.uni(d), false); if (mk) { this.rig.menuKept = true; mc.set(mk, { lp: this.lp, rig: this.rig }); } }
+    this.rig.root.visible = true; this.rig.root.position.set(0, 0, 0); this.rig.root.rotation.y = 0; this.scene.add(this.rig.root);
     Object.values(this.rig.acts).forEach(a => { a.enabled = true; a.setEffectiveWeight(0); }); const I = this.rig.acts.Idle; if (I) { I.reset(); I.setEffectiveWeight(1); I.play(); }
     if (this.stage) this.stage.forEach(o => o.visible = !this.menu);
     this.on = true; REN.ed = this; this.light(S.ed && S.ed.light || 'studio'); return true;
   },
   uni(d) { const U = (S.ed && S.ed.uni) || this.menuUni; return U || { body: '#1f4fb4', trim: '#f2f2f2', num: '#ffffff', team: '' }; },
   refresh(kind) { const r = this.rig; if (!r) return; const d = this.lp.d; this.lp.h = d.ht / 12; if (kind === 'uni') r.setUniform(this.uni(d)); else r.applyLook(d.look); r.lefty = d.hand === 'L'; },
-  close(keep) { if (this.rig) { this.scene.remove(this.rig.root); this.rig.dispose(); this.rig = null; } if (!keep) { this.on = false; REN.ed = null; } },
+  dropMenu() { if (!this.mc) return; this.mc.forEach(c => { this.scene.remove(c.rig.root); if (c.rig !== this.rig) c.rig.dispose(); else c.rig.menuKept = false; }); this.mc.clear(); },
+  // build a menu player ahead of time (off to the side for one frame, so its textures and shaders are ready before it's shown)
+  warmMenu(d, uni) {
+    if (!this.menu || !this.rig || !KIT.ready) return; const mk = (d.id || d.fn + d.ln) + '|' + (uni ? uni.body + uni.trim : ''), mc = this.mc || (this.mc = new Map()); if (mc.has(mk)) return;
+    const keep = this.menuUni; this.menuUni = uni; const lp = { d, x: 0, y: 0, z: 0, h: d.ht / 12, energy: 1, s: emptyLine() }, rig = new KitRig(lp, this.uni(d), false); this.menuUni = keep;
+    rig.menuKept = true; mc.set(mk, { lp, rig }); rig.root.position.set(0, -500, 0); this.scene.add(rig.root); this.warm = (this.warm || []).concat([rig]);
+  },
+  close(keep) { if (this.rig) { this.scene.remove(this.rig.root); if (!this.rig.menuKept) this.rig.dispose(); this.rig = null; } if (!keep) { this.on = false; REN.ed = null; } },
   view(v) { this.yaw = { front: 0, side: Math.PI / 2, back: Math.PI, three: 0.6 }[v] != null ? { front: 0, side: Math.PI / 2, back: Math.PI, three: 0.6 }[v] : this.yaw; },
   draw(dt) {
     const r = REN.r, d = this.lp.d; if (!this.scene.environment && REN.envArena) this.scene.environment = REN.envArena; if (this.rig) { this.rig.mixer.update(dt); if (!this.drag) this.yaw += dt * (this.spin ? 0.5 : 0); }
@@ -10917,6 +10962,7 @@ const ED3 = {
     this.cam.aspect = REN.W / REN.H; this.cam.setViewOffset(REN.W, REN.H, off, 0, REN.W, REN.H); this.cam.updateProjectionMatrix();
     this.cam.position.set(Math.sin(this.yaw) * D * Math.cos(this.pitch), tgt.y + Math.sin(this.pitch) * D + 0.6, Math.cos(this.yaw) * D * Math.cos(this.pitch)); this.cam.lookAt(tgt);
     r.render(this.scene, this.cam); REN.o.clearRect(0, 0, REN.W, REN.H);
+    if (this.warm && this.warm.length) { this.warm.forEach(w => { if (w !== this.rig) this.scene.remove(w.root); }); this.warm = null; }   // warmed models leave the scene after one frame
   }
 };
 
@@ -11202,7 +11248,9 @@ document.addEventListener('keydown', e => {
   else if (e.code === 'Enter' || e.code === 'Space') { const m = MENU_MODES()[MENU.i]; ACT.go(m.go); e.preventDefault(); }
 });
 // the player model loads asynchronously at start-up: keep trying until the menu's 3D player is up
-setInterval(() => { if (S.scr === 'main' && !Loop.g && !ED3.menu && KIT.ready) MENU.show3d(); }, 400);
+setInterval(() => { if (S.scr === 'main' && !Loop.g && !ED3.menu && KIT.ready) MENU.show3d();
+  else if (S.scr === 'main' && ED3.menu && ED3.rig && !ED3.drag) { const m = MENU_MODES().find(m => m.p && !(ED3.mc && ED3.mc.has((m.p.id || m.p.fn + m.p.ln) + '|' + (m.u ? m.u.body + m.u.trim : '')))); if (m) ED3.warmMenu(m.p, m.u); }   // one more mode's player each tick
+}, 400);
 
 // change selection in place (no full redraw, so nothing flashes)
 MENU.sel = function () {
